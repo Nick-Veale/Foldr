@@ -1,0 +1,204 @@
+import AppKit
+import FoldrCore
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    var browser: BrowserWindowController?
+    private var captured = false
+    private func argument(_ name: String) -> String? {
+        guard let i = CommandLine.arguments.firstIndex(of: name), CommandLine.arguments.indices.contains(i+1) else { return nil }
+        return CommandLine.arguments[i+1]
+    }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if let iconPath = argument("--icon-output") {
+            makeAppIcon().tiffRepresentation.flatMap { NSBitmapImageRep(data: $0)?.representation(using: .png, properties: [:]) }.map { try? $0.write(to: URL(fileURLWithPath: iconPath)) }
+            NSApp.terminate(nil); return
+        }
+        let screenshotPath = argument("--screenshot")
+        let smokeTest = CommandLine.arguments.contains("--smoke-test")
+        let documentationRoot = argument("--demo-root").map { URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL }
+        if documentationRoot != nil && (screenshotPath == nil || argument("--path") == nil) {
+            fputs("--demo-root requires --screenshot and an explicit --path inside the demo folder.\n", stderr); exit(1)
+        }
+        if let raw = argument("--theme"), let theme = AppTheme(rawValue: raw) { AppearanceSettings.shared.setTheme(theme, persist: false) }
+        if let raw = argument("--crt"), let amount = Double(raw) { AppearanceSettings.shared.setCRT(amount, persist: false) }
+        let requested = argument("--path") ?? UserDefaults.standard.string(forKey: "lastDirectory")
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let url = requested.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) } ?? home
+        if let documentationRoot {
+            let root = documentationRoot.resolvingSymlinksInPath().path, target = url.resolvingSymlinksInPath().path
+            guard target == root || target.hasPrefix(root + "/") else {
+                fputs("Documentation screenshots must browse inside --demo-root.\n", stderr); exit(1)
+            }
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: target, isDirectory: &isDirectory), isDirectory.boolValue else {
+                fputs("The documentation demo folder does not exist.\n", stderr); exit(1)
+            }
+        }
+        // Do not synchronously stat a remembered network folder before showing the window.
+        let controller = BrowserWindowController(startingAt: url, documentationRoot: documentationRoot); browser = controller
+        controller.suppressAlerts = screenshotPath != nil || smokeTest
+        if documentationRoot != nil { controller.window?.level = .floating }
+        NSApp.applicationIconImage = makeAppIcon()
+        buildMenus(controller)
+        controller.showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        controller.window?.makeKeyAndOrderFront(nil)
+        controller.focusFiles()
+        if CommandLine.arguments.contains("--window-info"), let window = controller.window {
+            print("Window \(window.windowNumber), frame \(window.frame), minimum \(window.minSize), content minimum \(window.contentMinSize), fitting \(window.contentView!.fittingSize)")
+            fflush(stdout)
+        }
+        if CommandLine.arguments.contains("--tiles") { controller.setGrid(true, persist: false) }
+        if CommandLine.arguments.contains("--photos") { controller.setViewMode(.photos, persist: false) }
+        if CommandLine.arguments.contains("--list") { controller.setViewMode(.list, persist: false) }
+        if let raw = argument("--inspector-width"), let width = Double(raw) { controller.inspectorSplit.setInspectorWidth(width, persist: false) }
+        if smokeTest {
+            Task {
+                do { try await runSmokeTest(controller); NSApp.terminate(nil) }
+                catch { fputs("UI SMOKE FAILED: \(error)\n", stderr); exit(1) }
+            }
+        }
+        if let screenshotPath {
+            controller.onListingReady = { [weak self, weak controller] in
+                guard let self, let controller, !self.captured else { return }
+                self.captured = true
+                if let row = controller.entries.firstIndex(where: { $0.kind == "Image" }) {
+                    controller.table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+                }
+                if CommandLine.arguments.contains("--terminal") { controller.toggleTerminal() }
+                if documentationRoot != nil {
+                    controller.sidebar.outline.expandItem(controller.sidebar.outline.item(atRow: 0))
+                    // A clean shell, with only a fixed read-only command in the staged folder.
+                    if CommandLine.arguments.contains("--terminal") {
+                        controller.terminalPane.terminal?.send(txt: "PS1='demo %% '; clear; pwd; ls -1\r")
+                    }
+                }
+                if CommandLine.arguments.contains("--cleanup-dialog") { controller.showRawCleanup() }
+                DispatchQueue.main.asyncAfter(deadline: .now()+1) {
+                    guard let view = controller.window?.contentView else { NSApp.terminate(nil); return }
+                    controller.window?.setContentSize(NSSize(width: 1240, height: 760))
+                    controller.window?.center()
+                    view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
+                    print("Capture geometry: window=\(controller.window!.frame.size), content=\(view.bounds.size)")
+                    if CommandLine.arguments.contains("--dump-layout") {
+                        func dump(_ node: NSView, _ depth: Int = 0) {
+                            print(String(repeating: " ", count: depth) + "\(type(of: node)) \(node.frame) hidden=\(node.isHidden) ambiguous=\(node.hasAmbiguousLayout)")
+                            for child in node.subviews { dump(child, depth + 1) }
+                        }
+                        dump(view)
+                    }
+                    // Let the window server commit the resize before capturing its pixels.
+                    DispatchQueue.main.asyncAfter(deadline: .now()+0.25) {
+                        // Capture only our window, never the desktop or another app.
+                        let capture = Process()
+                        capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                        capture.arguments = ["-x", "-o", "-l", String((controller.rawCleanupController?.window ?? controller.window!).windowNumber), screenshotPath]
+                        do {
+                            try capture.run(); capture.waitUntilExit()
+                            guard capture.terminationStatus == 0 else { fputs("Window capture failed\n", stderr); exit(1) }
+                            print("Screenshot saved: \(screenshotPath)")
+                            print("Rendered \(controller.entries.count) items at \(controller.currentDirectory.path)")
+                            controller.rawCleanupController?.closeSheet()
+                        } catch { fputs("Screenshot failed: \(error)\n", stderr); exit(1) }
+                        NSApp.terminate(nil)
+                    }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now()+20) { if !self.captured { fputs("Screenshot timed out\n", stderr); exit(1) } }
+        }
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        browser?.confirmTerminalClose() == false ? .terminateCancel : .terminateNow
+    }
+    func applicationWillTerminate(_ notification: Notification) { browser?.terminalPane.shutdown() }
+    private func buildMenus(_ browser: BrowserWindowController) {
+        let main = NSMenu()
+        func submenu(_ title: String) -> NSMenu {
+            let item = NSMenuItem(); item.title = title
+            let sub = NSMenu(title: title); item.submenu = sub; main.addItem(item); return sub
+        }
+        func item(_ menu: NSMenu, _ title: String, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, target: AnyObject? = nil) {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.keyEquivalentModifierMask = modifiers; item.target = target; menu.addItem(item)
+        }
+        let app = submenu("Foldr")
+        item(app, "About Foldr", #selector(showAbout), target: self)
+        item(app, "Appearance…", #selector(browser.showAppearance), ",", target: browser)
+        app.addItem(.separator())
+        item(app, "Hide Foldr", #selector(NSApplication.hide(_:)), "h")
+        item(app, "Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option])
+        item(app, "Show All", #selector(NSApplication.unhideAllApplications(_:)))
+        app.addItem(.separator()); item(app, "Quit Foldr", #selector(NSApplication.terminate(_:)), "q")
+        let file = submenu("File")
+        item(file, "New Folder…", #selector(browser.newFolder), "n", [.command, .shift], target: browser)
+        item(file, "New Folder with Selection…", #selector(browser.groupSelected), "g", [.command, .shift], target: browser)
+        item(file, "Remove All RAWs…", #selector(browser.showRawCleanup), target: browser)
+        item(file, "Open", #selector(browser.openSelected), "o", target: browser)
+        item(file, "Quick Look", #selector(browser.toggleQuickLook), "y", target: browser)
+        item(file, "Rename…", #selector(browser.renameFile), target: browser)
+        file.addItem(.separator())
+        item(file, "Move to Trash…", #selector(browser.trashFiles), "\u{8}", target: browser)
+        item(file, "Close Window", #selector(NSWindow.performClose(_:)), "w")
+        let edit = submenu("Edit")
+        item(edit, "Undo", Selector(("undo:")), "z")
+        item(edit, "Redo", Selector(("redo:")), "z", [.command, .shift])
+        edit.addItem(.separator())
+        item(edit, "Cut Text", #selector(NSText.cut(_:)), "x")
+        item(edit, "Copy", #selector(browser.copy(_:)), "c")
+        item(edit, "Paste", #selector(browser.paste(_:)), "v")
+        item(edit, "Move Copied Items Here", #selector(browser.moveHere), "v", [.command, .option], target: browser)
+        item(edit, "Copy Full Path", #selector(browser.copyPath), "c", [.command, .shift], target: browser)
+        edit.addItem(.separator()); item(edit, "Select All", #selector(browser.selectAll(_:)), "a")
+        let view = submenu("View")
+        item(view, "List", #selector(browser.showList), "1", target: browser)
+        item(view, "Image Tiles", #selector(browser.showTiles), "2", target: browser)
+        item(view, "Photos (Group RAW Companions)", #selector(browser.showPhotos), "3", target: browser)
+        item(view, "Show Terminal", #selector(browser.toggleTerminal), "`", .control, target: browser)
+        view.addItem(.separator())
+        item(view, "Show Hidden Files", #selector(browser.toggleHidden), ".", [.command, .shift], target: browser)
+        item(view, "Show Inspector", #selector(browser.toggleInspector), "i", [.command, .option], target: browser)
+        item(view, "Refresh", #selector(browser.refresh), "r", target: browser)
+        item(view, "Filter This Folder", #selector(browser.focusFilter), "f", target: browser)
+        let go = submenu("Go")
+        item(go, "Connect to Server…", #selector(browser.connectToServer), "k", target: browser)
+        go.addItem(.separator())
+        item(go, "Back", #selector(browser.goBack), "[", target: browser)
+        item(go, "Forward", #selector(browser.goForward), "]", target: browser)
+        item(go, "Enclosing Folder", #selector(browser.goUp), String(UnicodeScalar(NSUpArrowFunctionKey)!), target: browser)
+        item(go, "Go to Path", #selector(browser.focusPath), "l", target: browser)
+        let window = submenu("Window")
+        item(window, "Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")
+        item(window, "Zoom", #selector(NSWindow.performZoom(_:)))
+        NSApp.windowsMenu = window
+        NSApp.mainMenu = main
+    }
+    @objc private func showAbout() {
+        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.4.3", .version: "11", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
+    }
+}
+
+func makeAppIcon() -> NSImage {
+    NSImage(size: NSSize(width: 1024, height: 1024), flipped: false) { _ in
+        let background = NSBezierPath(roundedRect: NSRect(x: 48, y: 48, width: 928, height: 928), xRadius: 190, yRadius: 190)
+        Retro.panel.setFill(); background.fill()
+        Retro.ink.setStroke(); background.lineWidth = 10; background.stroke()
+        let window = NSRect(x: 160, y: 220, width: 704, height: 580)
+        Retro.paper.setFill(); window.fill(); Retro.ink.setStroke(); let border = NSBezierPath(rect: window); border.lineWidth = 14; border.stroke()
+        for y in stride(from: CGFloat(730), through: 775, by: 15) {
+            let line = NSBezierPath(); line.lineWidth = 5; line.move(to: NSPoint(x: 180, y: y)); line.line(to: NSPoint(x: 844, y: y)); line.stroke()
+        }
+        Retro.ink.setFill(); NSRect(x: 160, y: 707, width: 704, height: 9).fill()
+        Retro.icon(.folder, size: 400).draw(in: NSRect(x: 312, y: 285, width: 400, height: 400))
+        return true
+    }
+}
+
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    let delegate = AppDelegate()
+    app.delegate = delegate
+    app.setActivationPolicy(.regular)
+    withExtendedLifetime(delegate) { app.run() }
+}

@@ -1,0 +1,14 @@
+# Public screenshot assets
+
+These screenshots show the real Foldr AppKit interface with a staged demo workspace.
+
+| File | Contents |
+| --- | --- |
+| `cream-list.png` | Cream theme, list view, full path bar, and image inspector |
+| `ayu-photos.png` | Ayu Mirage theme, grouped HIF/JPG + RAF illustrations, and inspector |
+| `everforest-terminal.png` | Everforest theme, image tiles, and an interactive terminal drawer |
+| `icon.png` | Foldr's application icon, drawn by the app |
+
+All landscape illustrations and sample documents are generated locally by `scripts/make-demo.swift`. No personal photographs, stock images, or downloaded assets are used. RAF files in the demo are minimal embedded-preview fixtures, not real camera exposures. The demo sidebar hides the machine's home-folder name and mounted network shares.
+
+Regenerate from the repository root with `bash scripts/capture-readme.sh`, then review every image before publishing. Earlier local review screenshots are kept in the ignored `build/` directory and are not documentation assets.

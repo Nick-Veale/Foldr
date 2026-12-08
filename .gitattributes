@@ -1,0 +1,6 @@
+# Consistent text files across contributors' machines.
+* text=auto eol=lf
+
+# Screenshots and icons are binary assets.
+*.png binary
+*.icns binary

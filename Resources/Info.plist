@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>CFBundleName</key><string>Foldr</string>
+    <key>CFBundleDisplayName</key><string>Foldr</string>
+    <key>CFBundleIdentifier</key><string>app.foldr.mac</string>
+    <key>CFBundleExecutable</key><string>Foldr</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.4.3</string>
+    <key>CFBundleVersion</key><string>11</string>
+    <key>CFBundleIconFile</key><string>Foldr</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Foldr needs access to show and manage the files in your Documents folder.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>Foldr needs access to show and manage the files on your Desktop.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Foldr needs access to show and manage the files in your Downloads folder.</string>
+    <key>NSRemovableVolumesUsageDescription</key><string>Foldr needs access to browse and manage files on removable drives.</string>
+    <key>NSNetworkVolumesUsageDescription</key><string>Foldr needs access to browse and manage files on network drives.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>Foldr discovers file servers on your local network when you open Connect to Server.</string>
+    <key>NSBonjourServices</key><array><string>_smb._tcp</string><string>_afpovertcp._tcp</string></array>
+</dict></plist>

@@ -1,0 +1,32 @@
+# Swift Package Manager and local build output.
+# Keep Package.resolved in Git so dependency versions are reproducible.
+.build/
+.swiftpm/
+
+# Local builds and review screenshots may contain personal content.
+# Public screenshots belong in docs/images/, which stays tracked.
+build/
+DerivedData/
+
+# Xcode's per-user settings and test output.
+xcuserdata/
+*.xcuserstate
+*.xcresult/
+
+# Generated app bundles, archives, and installers.
+*.app/
+*.dSYM/
+*.xcarchive/
+*.dmg
+*.pkg
+
+# Local configuration; example files can still be shared.
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# macOS metadata and local logs.
+.DS_Store
+._*
+*.log
