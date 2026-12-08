@@ -10,10 +10,13 @@ enum Retro {
     static var muted: NSColor { color(.muted) }
     static var line: NSColor { color(.line) }
     static func font(_ size: CGFloat = 12, bold: Bool = false) -> NSFont {
-        .monospacedSystemFont(ofSize: size, weight: bold ? .semibold : .regular)
+        AppearanceSettings.shared.theme.hasMillenniumChrome
+            ? .systemFont(ofSize: size, weight: bold ? .semibold : .regular)
+            : .monospacedSystemFont(ofSize: size, weight: bold ? .semibold : .regular)
     }
     static func label(_ text: String, size: CGFloat = 12, bold: Bool = false, color: ThemeRole = .ink) -> NSTextField {
         let label = ThemeLabel(labelWithString: text)
+        label.usesBoldFont = bold
         label.font = font(size, bold: bold); label.role = color; label.applyTheme()
         label.lineBreakMode = .byTruncatingMiddle
         return label
@@ -70,8 +73,8 @@ enum Retro {
                 line([(16,19),(16,12)]); line([(5,12),(27,12)])
                 for x in [CGFloat(2), CGFloat(13), CGFloat(24)] { polygon([(x,3),(x,10),(x+6,10),(x+6,3)]) }
             case .folder, .newFolder:
-                polygon([(3,7),(3,26),(12,26),(15,23),(28,23),(28,7)], fill: panel)
-                polygon([(3,7),(3,21),(29,21),(29,7)])
+                polygon([(3,7),(3,26),(12,26),(15,23),(28,23),(28,7)], fill: selected ? panel : palette.color(.folderBack))
+                polygon([(3,7),(3,21),(29,21),(29,7)], fill: selected ? paper : palette.color(.folderFront))
                 if kind == .newFolder { line([(12,14),(22,14)]); line([(17,9),(17,19)]) }
             case .file, .image:
                 polygon([(7,3),(7,29),(20,29),(26,23),(26,3)])
@@ -114,8 +117,14 @@ enum Retro {
             case .up: line([(6,19),(16,29),(26,19)]); line([(16,4),(16,29)])
             case .refresh: line([(25,21),(20,27),(10,27),(4,21),(4,11),(11,5),(21,5),(27,11)]); line([(25,29),(25,21),(17,21)])
             case .eye:
-                polygon([(2,16),(9,23),(23,23),(30,16),(23,9),(9,9)])
-                polygon([(13,12),(13,20),(19,20),(19,12)], fill: ink)
+                let outline = NSBezierPath(); outline.lineWidth = 2.6; outline.lineJoinStyle = .round
+                outline.move(to: NSPoint(x: 3, y: 16))
+                outline.curve(to: NSPoint(x: 16, y: 7), controlPoint1: NSPoint(x: 6.5, y: 10), controlPoint2: NSPoint(x: 11, y: 7))
+                outline.curve(to: NSPoint(x: 29, y: 16), controlPoint1: NSPoint(x: 21, y: 7), controlPoint2: NSPoint(x: 25.5, y: 10))
+                outline.curve(to: NSPoint(x: 16, y: 25), controlPoint1: NSPoint(x: 25.5, y: 22), controlPoint2: NSPoint(x: 21, y: 25))
+                outline.curve(to: NSPoint(x: 3, y: 16), controlPoint1: NSPoint(x: 11, y: 25), controlPoint2: NSPoint(x: 6.5, y: 22))
+                outline.close(); ink.setStroke(); outline.stroke()
+                ink.setFill(); NSBezierPath(ovalIn: NSRect(x: 11, y: 11, width: 10, height: 10)).fill()
             }
             NSGraphicsContext.restoreGraphicsState(); return true
         }
@@ -135,15 +144,20 @@ class Surface: NSView, Themeable {
     var role: ThemeRole
     init(role: ThemeRole = .panel) { self.role = role; super.init(frame: .zero) }
     required init?(coder: NSCoder) { fatalError() }
-    override func draw(_ dirtyRect: NSRect) { Retro.color(role).setFill(); bounds.fill() }
+    override func draw(_ dirtyRect: NSRect) {
+        Retro.color(role).setFill(); bounds.fill()
+        if role == .panel { ThemeChrome.drawPanel(in: bounds, theme: AppearanceSettings.shared.theme) }
+    }
     func applyTheme() { needsDisplay = true }
 }
 
 final class TitleStripe: Surface {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        let theme = AppearanceSettings.shared.theme
+        if theme.hasMillenniumChrome { ThemeChrome.drawTitle(in: bounds, theme: theme); return }
         Retro.color(.titleText).withAlphaComponent(Retro.chromeLineOpacity).setStroke()
-        if AppearanceSettings.shared.theme == .windows95 { return }
+        if theme == .windows95 { return }
         let lines = NSBezierPath(); lines.lineWidth = 1
         for y in stride(from: floor(bounds.midY) - 7.5, through: floor(bounds.midY) + 7.5, by: 3) {
             lines.move(to: NSPoint(x: 88, y: y)); lines.line(to: NSPoint(x: bounds.width / 2 - 62, y: y))
@@ -169,17 +183,22 @@ class RetroButton: NSButton {
     override func draw(_ dirtyRect: NSRect) {
         let r = bounds.insetBy(dx: 0.5, dy: 0.5)
         let pressed = isHighlighted || state == .on
-        (pressed ? Retro.color(.selection) : Retro.panel).setFill(); r.fill()
-        (isEnabled ? Retro.ink : Retro.line).setStroke(); NSBezierPath(rect: r).stroke()
-        (pressed ? Retro.ink : Retro.color(.highlight)).setFill()
-        NSRect(x: 1, y: bounds.height - 2, width: bounds.width - 2, height: 1).fill()
-        NSRect(x: 1, y: 1, width: 1, height: bounds.height - 2).fill()
+        let theme = AppearanceSettings.shared.theme
+        if theme.hasMillenniumChrome {
+            ThemeChrome.drawButton(in: r, theme: theme, pressed: pressed, enabled: isEnabled)
+        } else {
+            (pressed ? Retro.color(.selection) : Retro.panel).setFill(); r.fill()
+            (isEnabled ? Retro.ink : Retro.line).setStroke(); NSBezierPath(rect: r).stroke()
+            (pressed ? Retro.ink : Retro.color(.highlight)).setFill()
+            NSRect(x: 1, y: bounds.height - 2, width: bounds.width - 2, height: 1).fill()
+            NSRect(x: 1, y: 1, width: 1, height: bounds.height - 2).fill()
+        }
         let color = pressed ? Retro.color(.selectionText) : (isEnabled ? Retro.ink : Retro.muted)
         if let glyph {
             let icon = Retro.icon(glyph, size: 20, selected: pressed)
             icon.draw(in: NSRect(x: title.isEmpty ? (bounds.width - 20) / 2 : 8, y: (bounds.height - 20) / 2, width: 20, height: 20), from: .zero, operation: .sourceOver, fraction: isEnabled ? 1 : 0.3, respectFlipped: true, hints: nil)
         }
-        let attr: [NSAttributedString.Key: Any] = [.font: font!, .foregroundColor: color]
+        let attr: [NSAttributedString.Key: Any] = [.font: Retro.font(font?.pointSize ?? 11), .foregroundColor: color]
         let size = (title as NSString).size(withAttributes: attr)
         (title as NSString).draw(at: NSPoint(x: glyph == nil ? (bounds.width-size.width)/2 : 34, y: (bounds.height-size.height)/2), withAttributes: attr)
         if window?.firstResponder === self { color.setStroke(); let p = NSBezierPath(rect: r.insetBy(dx: 3, dy: 3)); p.setLineDash([1,2], count: 2, phase: 0); p.stroke() }

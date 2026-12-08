@@ -29,7 +29,7 @@ final class Sidebar: Surface, NSOutlineViewDataSource, NSOutlineViewDelegate {
     private var volumeGeneration = 0
     private lazy var connectButton = RetroButton("Connect to server…", icon: .network, target: self, action: #selector(connectServer))
 
-    init(role: ThemeRole = .panel, documentationRoot: URL? = nil) {
+    init(role: ThemeRole = .sidebar, documentationRoot: URL? = nil) {
         self.documentationRoot = documentationRoot
         super.init(role: role)
         let home = homeDirectory
@@ -63,11 +63,12 @@ final class Sidebar: Surface, NSOutlineViewDataSource, NSOutlineViewDelegate {
         let column = NSTableColumn(identifier: .init("folder")); column.width = 190
         outline.addTableColumn(column); outline.outlineTableColumn = column
         outline.headerView = nil; outline.rowHeight = 29; outline.indentationPerLevel = 14
-        outline.backgroundColor = Retro.panel; outline.dataSource = self; outline.delegate = self
+        outline.backgroundColor = Retro.color(.sidebar); outline.dataSource = self; outline.delegate = self
         outline.focusRingType = .none; outline.selectionHighlightStyle = .regular
         outline.target = self; outline.action = #selector(goTree)
         outline.setAccessibilityLabel("Folder tree")
         let scroll = NSScrollView(); scroll.documentView = outline; scroll.hasVerticalScroller = true; scroll.drawsBackground = false
+        scroll.contentView.drawsBackground = false
         addSubview(scroll); scroll.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6), scroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6), scroll.topAnchor.constraint(equalTo: stack.bottomAnchor, constant: 12), scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -86)])
         addSubview(connectButton); connectButton.translatesAutoresizingMaskIntoConstraints = false
@@ -115,8 +116,11 @@ final class Sidebar: Surface, NSOutlineViewDataSource, NSOutlineViewDelegate {
         return nodes
     }
     override func applyTheme() {
-        super.applyTheme(); outline.backgroundColor = Retro.panel
-        for (_, button, icon) in placeButtons { button.image = Retro.icon(icon, size: 23); button.contentTintColor = Retro.ink }
+        super.applyTheme(); outline.backgroundColor = Retro.color(.sidebar)
+        for (_, button, icon) in placeButtons {
+            button.image = Retro.icon(icon, size: 23); button.contentTintColor = Retro.ink
+            button.font = Retro.font(12, bold: button.font.map { NSFontManager.shared.weight(of: $0) > 5 } ?? false)
+        }
         outline.reloadData()
     }
     @objc private func goPlace(_ sender: NSButton) {

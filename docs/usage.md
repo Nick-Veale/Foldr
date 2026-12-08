@@ -4,9 +4,11 @@
 
 ## Appearance
 
-Click **Theme** in the toolbar, or press **⌘,**. Cream is the default, with warm parchment backgrounds and brown ink. Available themes are Cream, Vintage Macintosh, Windows 95, Gruvbox Light, Gruvbox Dark, Everforest, Ayu Mirage, Catppuccin Mocha, and Catppuccin Latte.
+Click **Theme** in the toolbar, or press **⌘,**. Cream is the default, with warm parchment backgrounds and brown ink. Available themes are Cream, Vintage Macintosh, Windows 95, Windows XP (Luna), Mac OS X (Aqua), Mac OS X (Brushed Metal), Gruvbox Light, Gruvbox Dark, Everforest, Ayu Mirage, Catppuccin Mocha, and Catppuccin Latte.
 
-The **CRT intensity** slider runs from Off to 100%, adjusting scanlines, a phosphor grille, and edge shading. The default is 35%. It is a static composited layer: no animation loop, flicker, screen capture, or per-frame processing. At zero it is hidden entirely. The overlay never receives mouse events. Terminal, Inspector, and Theme buttons stay pressed while their panel is open. Theme and CRT settings survive restarts; switching themes preserves the current folder, filter, and selection.
+Windows XP adds a blue Luna title bar, warm controls, a pale blue sidebar, and yellow folders. Aqua adds pale pinstriped chrome, rounded glossy buttons, and blue folders. Brushed Metal adds silver gradients and a cached brushed texture. These themes use proportional interface text; file paths and the terminal remain monospaced.
+
+The **CRT intensity** slider runs from Off to 100%, adjusting scanlines, a phosphor grille, and edge shading. The default is 35%. Edge shading is limited to 3% opacity even at full strength, with softer scanlines and grille lines to keep the overall brightness close to CRT Off. It is a static composited layer: no animation loop, flicker, screen capture, or per-frame processing. At zero it is hidden entirely. The overlay never receives mouse events. Terminal, Inspector, and Theme buttons stay pressed while their panel is open. Theme and CRT settings survive restarts; switching themes preserves the current folder, filter, and selection.
 
 ## Tabs and panes
 

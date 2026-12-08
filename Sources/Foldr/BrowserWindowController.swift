@@ -55,9 +55,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
         let vertical = NSStackView(); vertical.orientation = .vertical; vertical.spacing = 0; vertical.alignment = .leading
         root.addSubview(vertical); vertical.frame = root.bounds; vertical.autoresizingMask = [.width, .height]
         let titlebar = TitleStripe(role: .titleBackground)
-        let title = Retro.label("▣  Foldr", size: 14, bold: true, color: .titleText)
-        titlebar.addSubview(title); title.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([title.centerXAnchor.constraint(equalTo: titlebar.centerXAnchor), title.centerYAnchor.constraint(equalTo: titlebar.centerYAnchor)])
+        let title = Retro.label("Foldr", size: 14, bold: true, color: .titleText)
+        let appIcon = NSImageView(image: makeAppIcon(size: 16))
+        appIcon.setAccessibilityElement(false)
+        let titleGroup = NSStackView(views: [appIcon, title]); titleGroup.orientation = .horizontal; titleGroup.spacing = 8
+        titleGroup.alignment = .centerY
+        titlebar.addSubview(titleGroup); titleGroup.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            appIcon.widthAnchor.constraint(equalToConstant: 16), appIcon.heightAnchor.constraint(equalToConstant: 16),
+            titleGroup.centerXAnchor.constraint(equalTo: titlebar.centerXAnchor), titleGroup.centerYAnchor.constraint(equalTo: titlebar.centerYAnchor)
+        ])
         let height = window.frame.height - window.contentLayoutRect.height
         vertical.addArrangedSubview(titlebar); titlebar.heightAnchor.constraint(equalToConstant: height > 0 ? height : 32).isActive = true
         let toolbar = Surface()

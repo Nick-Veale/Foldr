@@ -144,5 +144,5 @@ func runSmokeTest(_ browser: BrowserPaneController) async throws {
         try await until("mounted share in sidebar") { browser.sidebar.mountedLocations.contains { $0.url.path == share.path && $0.isNetwork } }
         print("NETWORK CHECK PASSED: browsed mounted share and found it in the sidebar (\(browser.entries.count) items; no network files modified).")
     }
-    print("UI SMOKE PASSED: path, navigation, mouse back/forward, hidden files, filter, lazy tree, clipboard, copy/paste, watcher, inspector, nine themes, CRT off/on, input pass-through, persisted preferences.")
+    print("UI SMOKE PASSED: path, navigation, mouse back/forward, hidden files, filter, lazy tree, clipboard, copy/paste, watcher, inspector, all themes, CRT off/on, input pass-through, persisted preferences.")
 }

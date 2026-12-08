@@ -48,13 +48,13 @@ final class TerminalPane: Surface, LocalProcessTerminalViewDelegate {
         terminal?.removeFromSuperview(); directorySync?.stop(); directorySync = nil
         testingSession = testing
         let view = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: max(bounds.width, 400), height: max(bounds.height - 48, 100)))
-        view.font = Retro.font(12); view.processDelegate = self
+        view.font = .monospacedSystemFont(ofSize: 12, weight: .regular); view.processDelegate = self
         terminal = view; addSubview(view); view.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([view.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10), view.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10), view.topAnchor.constraint(equalTo: topAnchor, constant: 43), view.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8)])
         applyTheme(); layoutSubtreeIfNeeded()
         var environment = ProcessInfo.processInfo.environment
         environment["TERM"] = "xterm-256color"; environment["COLORTERM"] = "truecolor"
-        environment["TERM_PROGRAM"] = "Foldr"; environment["TERM_PROGRAM_VERSION"] = "0.5.7"
+        environment["TERM_PROGRAM"] = "Foldr"; environment["TERM_PROGRAM_VERSION"] = "0.5.9"
         environment["PWD"] = directory.path
         let configured = environment["SHELL"] ?? "/bin/zsh"
         let shell = testing ? "/bin/zsh" : (FileManager.default.isExecutableFile(atPath: configured) ? configured : "/bin/zsh")

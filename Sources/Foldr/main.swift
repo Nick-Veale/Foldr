@@ -221,23 +221,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = main
     }
     @objc private func showAbout() {
-        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.7", .version: "19", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
-    }
-}
-
-func makeAppIcon() -> NSImage {
-    NSImage(size: NSSize(width: 1024, height: 1024), flipped: false) { _ in
-        let background = NSBezierPath(roundedRect: NSRect(x: 48, y: 48, width: 928, height: 928), xRadius: 190, yRadius: 190)
-        Retro.panel.setFill(); background.fill()
-        Retro.ink.setStroke(); background.lineWidth = 10; background.stroke()
-        let window = NSRect(x: 160, y: 220, width: 704, height: 580)
-        Retro.paper.setFill(); window.fill(); Retro.ink.setStroke(); let border = NSBezierPath(rect: window); border.lineWidth = 14; border.stroke()
-        for y in stride(from: CGFloat(730), through: 775, by: 15) {
-            let line = NSBezierPath(); line.lineWidth = 5; line.move(to: NSPoint(x: 180, y: y)); line.line(to: NSPoint(x: 844, y: y)); line.stroke()
-        }
-        Retro.ink.setFill(); NSRect(x: 160, y: 707, width: 704, height: 9).fill()
-        Retro.icon(.folder, size: 400).draw(in: NSRect(x: 312, y: 285, width: 400, height: 400))
-        return true
+        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.9", .version: "21", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
     }
 }
 

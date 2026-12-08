@@ -189,6 +189,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         table.backgroundColor = Retro.paper
         for field in [pathField, search] {
             field.isBezeled = false; field.drawsBackground = true
+            field.font = field === pathField ? .monospacedSystemFont(ofSize: 12, weight: .regular) : Retro.font(11)
             field.backgroundColor = Retro.paper; field.textColor = Retro.ink
             field.wantsLayer = true; field.layer?.borderColor = Retro.line.cgColor; field.layer?.borderWidth = 1
             if let editor = field.currentEditor() as? NSTextView { editor.textColor = Retro.ink; editor.insertionPointColor = Retro.ink; editor.backgroundColor = Retro.paper }

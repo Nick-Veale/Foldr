@@ -5,7 +5,7 @@
 <h1 align="center">Foldr</h1>
 
 <p align="center">A fast, native macOS file browser with a built-in terminal and a retro Macintosh feel.</p>
-<p align="center"><strong>macOS 13+</strong> · Swift + AppKit · Tabs &amp; panes · Nine themes</p>
+<p align="center"><strong>macOS 13+</strong> · Swift + AppKit · Tabs &amp; panes · Twelve themes</p>
 
 <p align="center">
   <a href="#built-in-terminal">Terminal</a> ·
@@ -81,11 +81,11 @@ Photos groups files with the same filename stem and displays the HIF or JPG, wit
 
 ## Make it feel like your Mac
 
-Cream is the default: warm backgrounds, pixel-style icons, and subtle striped chrome. Choose from nine themes:
+Cream is the default: warm backgrounds, pixel-style icons, and subtle striped chrome. Choose from twelve themes:
 
-**Cream · Vintage Macintosh · Windows 95 · Gruvbox Light · Gruvbox Dark · Everforest · Ayu Mirage · Catppuccin Mocha · Catppuccin Latte**
+**Cream · Vintage Macintosh · Windows 95 · Windows XP (Luna) · Mac OS X (Aqua) · Mac OS X (Brushed Metal) · Gruvbox Light · Gruvbox Dark · Everforest · Ayu Mirage · Catppuccin Mocha · Catppuccin Latte**
 
-Open **Theme** or press **⌘,** to change the palette and adjust **CRT intensity**, from Off to full scanlines and edge shading. Terminal, Inspector, and Theme buttons stay pressed while their panel is open.
+Open **Theme** or press **⌘,** to change the palette and adjust **CRT intensity**, from Off to visible scanlines with very light edge shading. The XP and early Mac OS X themes also change the title bars, buttons, interface fonts, and folder colours. Terminal, Inspector, and Theme buttons stay pressed while their panel is open.
 
 Theme, CRT intensity, view mode, inspector width, and terminal height are remembered across launches.
 
