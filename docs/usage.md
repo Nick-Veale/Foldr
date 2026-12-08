@@ -12,9 +12,17 @@ The **CRT intensity** slider runs from Off to 100%, adjusting scanlines, a phosp
 
 **⌘T** opens a tab in the active pane’s directory. **⌃L** splits the current tab into side-by-side panes, starting the new pane in the same directory and view. The **+** and **Split pane** buttons do the same. Click inside a pane to activate it; the accent line marks it when the tab has more than one pane. The toolbar, filter field, sidebar, and inspector follow that pane.
 
-Each pane has independent navigation history, selection, filtering, view mode, and terminal session. Switching tabs preserves their views and does not reload the folder. Folder watchers still pick up filesystem changes. Drag between panes to resize their widths. Extra panes remain at least 320 points wide and can be reached by scrolling horizontally.
+Each pane has independent navigation history, selection, filtering, view mode, and terminal session. Switching tabs preserves their views and does not reload the folder. Folder watchers still pick up filesystem changes. Drag the divider between panes to resize their widths. Extra panes remain at least 320 points wide and can be reached by scrolling horizontally.
 
 Use **⇧⌘[ / ⇧⌘]** to switch tabs. **⌘W** closes the current tab; **⌃⇧W** closes the current pane. The × buttons offer the same actions. Closing the last tab closes the window; **⇧⌘W** closes the entire window. Closing a pane or tab ends its terminal sessions and asks before interrupting a foreground command. A file operation must finish before its pane can close. Tabs and panes are not restored after quitting.
+
+## Moving files between panes
+
+Open two panes with **⌃L**, then navigate each to the folder you need. Select files or folders in one pane and drag them into the other pane’s file area. **⌘-click** adds individual items to the selection; **⇧-click** selects a range. The destination pane highlights and names the folder that will receive the files.
+
+Dropping anywhere in that file area—including over a folder row or tile—moves the selection into the directory shown in the destination’s path bar. Open a subfolder first if you want to move files into it. List, Tiles, Photos, and empty folders all support drops. In Photos view, only the displayed HIF/JPG file moves; its RAW companions stay behind. Use List or Tiles to select both files when you want to move the pair.
+
+Moves run in the background and both panes refresh afterward. Same-folder drops are ignored. Existing names are never overwritten: a collision stops the move. If an error occurs after some files have moved, Foldr tries to return those files and reports their remaining locations if recovery is blocked. Dragging currently works between panes within the current tab; drops into the terminal, sidebar, and other apps are not supported.
 
 ## Network servers
 

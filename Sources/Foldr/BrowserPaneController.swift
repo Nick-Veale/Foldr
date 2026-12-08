@@ -18,6 +18,8 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
     private let closePaneButton = RetroButton("×", target: nil, action: #selector(closePane))
     let grid = ImageGrid(frame: .zero)
     let terminalPane = TerminalPane()
+    let fileDropSurface = PaneDropSurface(role: .paper)
+    private var dragRecords: [String: (entry: FileEntry, directory: URL)] = [:]
     private let listScroll = NSScrollView()
     private var listButton: RetroButton!
     private var tilesButton: RetroButton!
@@ -81,6 +83,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
     }
     required init?(coder: NSCoder) { fatalError() }
     func dispose() {
+        dragRecords.removeAll(); fileDropSurface.clearDrag()
         generation += 1; sortGeneration += 1; watcher.stop(); filterWork?.cancel()
         onListingReady = nil; terminalPane.shutdown(); grid.reload([], selection: [])
     }
@@ -116,7 +119,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         let topLine = Surface(role: .ink); topLine.alphaValue = Retro.chromeLineOpacity
         vertical.addArrangedSubview(topLine); topLine.heightAnchor.constraint(equalToConstant: 1).isActive = true
 
-        let center = Surface(role: .paper)
+        let center = fileDropSurface; center.pane = self
         terminalSplit = TerminalSplitView(browser: center, terminal: terminalPane)
         terminalSplit.shouldPersist = { [weak self] in self?.suppressAlerts == false }
         vertical.addArrangedSubview(terminalSplit)
@@ -144,6 +147,8 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         grid.collection.onOpen = table.onOpen; grid.collection.onRename = table.onRename
         grid.collection.onPreview = table.onPreview; grid.collection.onParent = table.onParent
         grid.onSelection = { [weak self] indexes in self?.table.selectRowIndexes(indexes, byExtendingSelection: false) }
+        grid.onDragWriter = { [weak self] row in self?.fileDragWriter(for: row) }
+        grid.onDragEnded = { [weak self] in self?.dragRecords.removeAll() }
         grid.isHidden = true; terminalPane.isHidden = true
         terminalPane.onClose = { [weak self] in self?.toggleTerminal() }
         let scroll = listScroll; scroll.documentView = table; scroll.hasVerticalScroller = true; scroll.hasHorizontalScroller = true
@@ -212,6 +217,8 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         table.backgroundColor = Retro.paper; table.usesAlternatingRowBackgroundColors = false
         table.allowsMultipleSelection = true; table.allowsEmptySelection = true; table.focusRingType = .none
         table.dataSource = self; table.delegate = self; table.target = self; table.doubleAction = #selector(openSelected)
+        table.setDraggingSourceOperationMask(.move, forLocal: true)
+        table.setDraggingSourceOperationMask([], forLocal: false)
         table.headerView?.frame.size.height = 29
         table.setAccessibilityLabel("Files in current folder")
         table.onOpen = { [weak self] in self?.openSelected() }; table.onRename = { [weak self] in self?.renameFile() }
@@ -510,6 +517,50 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
             }
         }
     }
+    func fileDragWriter(for row: Int) -> NSPasteboardWriting? {
+        guard !isLoading, !operationInProgress, entries.indices.contains(row), window?.attachedSheet == nil else { return nil }
+        let token = UUID().uuidString
+        dragRecords[token] = (entries[row], currentDirectory)
+        let item = NSPasteboardItem(); item.setString(token, forType: PaneFileDrag.pasteboardType)
+        return item
+    }
+    func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? { fileDragWriter(for: row) }
+    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) { dragRecords.removeAll() }
+    func resolveFileDrag(_ pasteboard: NSPasteboard) -> PaneFileDrag? {
+        guard let items = pasteboard.pasteboardItems, !items.isEmpty else { return nil }
+        let records = items.compactMap { $0.string(forType: PaneFileDrag.pasteboardType).flatMap { dragRecords[$0] } }
+        guard records.count == items.count, let first = records.first, records.allSatisfy({ $0.directory == first.directory }) else { return nil }
+        return PaneFileDrag(source: self, directory: first.directory, entries: records.map(\.entry))
+    }
+    func canReceiveFileDrag(_ drag: PaneFileDrag) -> Bool {
+        guard drag.source !== self, let workspace, drag.source.workspace === workspace,
+              workspace.allPanes.contains(where: { $0 === self }), workspace.allPanes.contains(where: { $0 === drag.source }),
+              view.window != nil, !view.isHiddenOrHasHiddenAncestor, window?.attachedSheet == nil,
+              !isLoading, !operationInProgress, !drag.source.isLoading, !drag.source.operationInProgress,
+              !drag.entries.isEmpty, drag.directory.path != currentDirectory.path else { return false }
+        // No disk or network calls in the drag loop. The background operation
+        // repeats these checks against resolved paths before touching any files.
+        return drag.entries.allSatisfy { entry in
+            guard entry.isDirectory && !entry.isSymbolicLink else { return true }
+            let path = entry.url.path
+            return currentDirectory.path != path && !currentDirectory.path.hasPrefix(path == "/" ? "/" : path + "/")
+        }
+    }
+    @discardableResult func receiveFileDrag(_ drag: PaneFileDrag) -> Bool {
+        guard canReceiveFileDrag(drag) else { return false }
+        let source = drag.source, destination = currentDirectory, urls = drag.entries.map(\.url)
+        source.operationInProgress = true; source.status.stringValue = "Moving items…"; source.updateButtons()
+        runOperation(label: "Moving items…", work: { (try FileSystem.moveSelection(urls, into: destination), []) }) { [weak self] success in
+            source.operationInProgress = false
+            source.sidebar.invalidate(drag.directory)
+            if source.currentDirectory == drag.directory && !source.isLoading { source.navigate(drag.directory, refresh: true) }
+            source.updateButtons(); source.updateStatus()
+            // A failed rollback can leave items here; always reconcile the listing.
+            if !success, let self, self.currentDirectory == destination, !self.isLoading { self.navigate(destination, refresh: true) }
+        }
+        return true
+    }
+
     private func runOperation(label: String, work: @escaping @Sendable () throws -> ([URL], [String]), completion: ((Bool) -> Void)? = nil) {
         guard !operationInProgress else { return }
         operationInProgress = true; status.stringValue = label; updateButtons()

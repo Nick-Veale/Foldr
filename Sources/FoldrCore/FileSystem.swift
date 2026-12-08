@@ -125,7 +125,8 @@ public enum FileSystem {
             let prefix = resolvedSource.path == "/" ? "/" : resolvedSource.path + "/"
             guard resolvedDirectory != resolvedSource, !resolvedDirectory.path.hasPrefix(prefix) else { throw FileOperationError.recursiveCopy }
         }
-        if move && resolvedSource.deletingLastPathComponent() == resolvedDirectory { throw FileOperationError.sameLocation }
+        // Move the link itself, not the file it points to.
+        if move && source.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path == resolvedDirectory.path { throw FileOperationError.sameLocation }
         var target = directory.appendingPathComponent(source.lastPathComponent)
         // Finder-style duplicate names: copies never replace existing items.
         if !move && exists(target) { target = availableCopyURL(for: source, in: directory) }

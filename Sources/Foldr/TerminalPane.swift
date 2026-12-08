@@ -54,7 +54,7 @@ final class TerminalPane: Surface, LocalProcessTerminalViewDelegate {
         applyTheme(); layoutSubtreeIfNeeded()
         var environment = ProcessInfo.processInfo.environment
         environment["TERM"] = "xterm-256color"; environment["COLORTERM"] = "truecolor"
-        environment["TERM_PROGRAM"] = "Foldr"; environment["TERM_PROGRAM_VERSION"] = "0.5.1"
+        environment["TERM_PROGRAM"] = "Foldr"; environment["TERM_PROGRAM_VERSION"] = "0.5.2"
         environment["PWD"] = directory.path
         let configured = environment["SHELL"] ?? "/bin/zsh"
         let shell = testing ? "/bin/zsh" : (FileManager.default.isExecutableFile(atPath: configured) ? configured : "/bin/zsh")

@@ -16,8 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let screenshotPath = argument("--screenshot")
         let terminalFollowOnly = CommandLine.arguments.contains("--terminal-follow-smoke-test")
+        let dragDropOnly = CommandLine.arguments.contains("--drag-drop-smoke-test")
         let workspaceSmokeOnly = CommandLine.arguments.contains("--workspace-smoke-test")
-        let smokeTest = CommandLine.arguments.contains("--smoke-test") || workspaceSmokeOnly || terminalFollowOnly
+        let smokeTest = CommandLine.arguments.contains("--smoke-test") || workspaceSmokeOnly || terminalFollowOnly || dragDropOnly
         let documentationRoot = argument("--demo-root").map { URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL }
         if documentationRoot != nil && (screenshotPath == nil || argument("--path") == nil) {
             fputs("--demo-root requires --screenshot and an explicit --path inside the demo folder.\n", stderr); exit(1)
@@ -59,9 +60,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if smokeTest {
             Task {
                 do {
+                    if dragDropOnly {
+                        try await runDragDropSmokeTest(workspace)
+                        NSApp.terminate(nil); return
+                    }
                     if !terminalFollowOnly {
                         if !workspaceSmokeOnly { try await runSmokeTest(controller) }
                         try await runWorkspaceSmokeTest(workspace)
+                        try await runDragDropSmokeTest(workspace)
                     }
                     try await runTerminalFollowSmokeTest(workspace)
                     NSApp.terminate(nil)
@@ -202,7 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = main
     }
     @objc private func showAbout() {
-        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.1", .version: "13", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
+        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.2", .version: "14", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
     }
 }
 

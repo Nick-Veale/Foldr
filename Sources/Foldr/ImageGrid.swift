@@ -88,6 +88,8 @@ final class ImageGrid: NSScrollView, NSCollectionViewDataSource, NSCollectionVie
     private var entries: [FileEntry] = []
     private var photoGroups: [URL: PhotoGroup] = [:]
     var onSelection: ((IndexSet) -> Void)?
+    var onDragWriter: ((Int) -> NSPasteboardWriting?)?
+    var onDragEnded: (() -> Void)?
     private var syncing = false
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -98,6 +100,8 @@ final class ImageGrid: NSScrollView, NSCollectionViewDataSource, NSCollectionVie
         collection.isSelectable = true; collection.allowsMultipleSelection = true
         collection.register(ImageTile.self, forItemWithIdentifier: .init("tile"))
         collection.dataSource = self; collection.delegate = self
+        collection.setDraggingSourceOperationMask(.move, forLocal: true)
+        collection.setDraggingSourceOperationMask([], forLocal: false)
         collection.setAccessibilityLabel("Files as image tiles")
         documentView = collection; hasVerticalScroller = true; autohidesScrollers = true; borderType = .noBorder
         applyTheme()
@@ -113,6 +117,8 @@ final class ImageGrid: NSScrollView, NSCollectionViewDataSource, NSCollectionVie
     func select(_ indexes: IndexSet) { syncing = true; collection.selectionIndexes = IndexSet(indexes.filter { $0 < entries.count }); syncing = false }
     func selectionChanged() { if !syncing { onSelection?(collection.selectionIndexes) } }
     func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { entries.count }
+    func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath) -> NSPasteboardWriting? { onDragWriter?(indexPath.item) }
+    func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, dragOperation operation: NSDragOperation) { onDragEnded?() }
     func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
         let item = collectionView.makeItem(withIdentifier: .init("tile"), for: indexPath) as! ImageTile
         let entry = entries[indexPath.item]
