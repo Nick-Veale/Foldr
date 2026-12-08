@@ -1,6 +1,23 @@
 import AppKit
 
 final class NavigationWindow: NSWindow {
+    var onNewTab: (() -> Void)?
+    var onNewPane: (() -> Void)?
+    var onMouseFocus: ((NSPoint) -> Void)?
+    var onResponderFocus: ((NSView) -> Void)?
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let accepted = super.makeFirstResponder(responder)
+        if accepted, let view = responder as? NSView { onResponderFocus?(view) }
+        return accepted
+    }
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .shift, .option])
+        if attachedSheet == nil {
+            if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "t" { onNewTab?(); return true }
+            if modifiers == .control, event.keyCode == 37 { onNewPane?(); return true }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
     var onBack: (() -> Void)?
     var onForward: (() -> Void)?
     private var swipeInProgress = false
@@ -24,6 +41,7 @@ final class NavigationWindow: NSWindow {
         return true
     }
     override func sendEvent(_ event: NSEvent) {
+        if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) { onMouseFocus?(event.locationInWindow) }
         if event.type == .swipe, handleNavigationSwipe(deltaX: event.deltaX, deltaY: event.deltaY, phase: event.phase, timestamp: event.timestamp) { return }
         // AppKit numbers left/right/middle as 0/1/2, then back/forward as 3/4.
         // Handle at the window so side buttons work over lists, previews and chrome.

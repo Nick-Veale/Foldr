@@ -119,13 +119,13 @@ final class ImageGrid: NSScrollView, NSCollectionViewDataSource, NSCollectionVie
         item.configure(entry, group: photoGroups[entry.url]); return item
     }
     func collectionView(_ collectionView: NSCollectionView, willDisplay item: NSCollectionViewItem, forRepresentedObjectAt indexPath: IndexPath) {
-        if !isHidden { (item as? ImageTile)?.loadThumbnail() }
+        if !isHiddenOrHasHiddenAncestor { (item as? ImageTile)?.loadThumbnail() }
     }
     func collectionView(_ collectionView: NSCollectionView, didEndDisplaying item: NSCollectionViewItem, forRepresentedObjectAt indexPath: IndexPath) { (item as? ImageTile)?.cancelThumbnail() }
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) { selectionChanged() }
     func collectionView(_ collectionView: NSCollectionView, didDeselectItemsAt indexPaths: Set<IndexPath>) { selectionChanged() }
     func updateVisibility() {
-        for case let tile as ImageTile in collection.visibleItems() { if isHidden { tile.cancelThumbnail() } else { tile.loadThumbnail() } }
+        for case let tile as ImageTile in collection.visibleItems() { if isHiddenOrHasHiddenAncestor { tile.cancelThumbnail() } else { tile.loadThumbnail() } }
     }
     func applyTheme() {
         backgroundColor = Retro.paper; collection.backgroundColors = [Retro.paper]

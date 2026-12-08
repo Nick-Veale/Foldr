@@ -2,7 +2,7 @@ import AppKit
 import FoldrCore
 
 @MainActor
-func runInspectorSmokeTest(_ browser: BrowserWindowController) async throws {
+func runInspectorSmokeTest(_ browser: BrowserPaneController) async throws {
     func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         if !condition() { throw SmokeFailure.failed(message) }
     }

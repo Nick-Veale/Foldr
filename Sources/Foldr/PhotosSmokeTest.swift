@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import FoldrCore
 
 @MainActor
-func runPhotosSmokeTest(_ browser: BrowserWindowController) async throws {
+func runPhotosSmokeTest(_ browser: BrowserPaneController) async throws {
     func check(_ value: @autoclosure () -> Bool, _ message: String) throws {
         if !value() { throw SmokeFailure.failed(message) }
     }

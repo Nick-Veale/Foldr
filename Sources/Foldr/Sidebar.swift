@@ -73,7 +73,7 @@ final class Sidebar: Surface, NSOutlineViewDataSource, NSOutlineViewDelegate {
         addSubview(connectButton); connectButton.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([connectButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12), connectButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12), connectButton.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -44)])
         connectButton.toolTip = "Connect to a network file server (⌘K)"
-        let footer = Retro.label("FOLDR / VERSION 0.4", size: 9, color: .muted)
+        let footer = Retro.label("FOLDR / VERSION 0.5", size: 9, color: .muted)
         addSubview(footer); footer.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([footer.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18), footer.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -20)])
         reloadTree()

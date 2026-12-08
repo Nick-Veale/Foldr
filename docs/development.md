@@ -30,9 +30,9 @@ The packaging script includes Foldr's license and SwiftTerm's resources and lice
 | `scripts/` | Build, test, and documentation capture tools |
 | `docs/images/` | Reviewed screenshots intended for the public README |
 
-Directory reads and sorting run off the main actor. The grid and inspector share a bounded thumbnail cache and three decode workers. Only visible grid items request thumbnails; requests are canceled when items leave view. The inspector requests a higher-resolution preview after resizing settles. A directory watcher coalesces changes to the visible folder.
+Directory reads and sorting run off the main actor. The grid and inspector share a bounded thumbnail cache and three decode workers. Only visible grid items request thumbnails; requests are canceled when items leave view. The inspector requests a higher-resolution preview after resizing settles. Each pane has a directory reader and watcher; shared sidebar and inspector updates come only from the active pane. `BrowserWindowController` owns tabs and global controls, while `BrowserPaneController` owns a pane’s navigation, listing, selection, and terminal. Views stay mounted but hidden for inactive tabs; thumbnail requests pause when a grid has a hidden ancestor.
 
-The native terminal uses pinned SwiftTerm 1.21.0 and a local pseudo-terminal. It starts on demand and preserves its process while the drawer is hidden.
+The native terminal uses pinned SwiftTerm 1.21.0 and a local pseudo-terminal. It starts on demand and preserves its process while the drawer or tab is hidden. A native horizontal split view resizes the terminal without restarting the shell. Closing panes shuts down their shells and watchers. For zsh, `TerminalDirectorySync` uses a private temporary directory and FIFO with a `zle -F` handler and a prompt hook. It sends paths as data outside the PTY, preserves the line-editing buffer, and waits until the prompt before following navigation during a running command. Notifications are event-driven, without polling. Startup wrappers source the user’s zsh configuration and are removed when the session closes.
 
 ## Run checks
 
@@ -50,7 +50,7 @@ The script configures Swift Testing for Command Line Tools installations that ne
 
 Core coverage includes name validation, hidden files, natural sorting, rename/copy/move collisions, symlink handling, grouping rollback, parent/descendant navigation, network-address parsing, malformed RAF headers, photo grouping, and recursive cleanup-command behavior. Cleanup commands are executed only against disposable test fixtures; the tests check that rendered images and files outside the target tree survive.
 
-The UI smoke checks open a real AppKit window. They exercise path navigation, side-button events, filtering, selection, clipboard copy/paste, themes, CRT hit testing, inspector resizing, generated HIF/RAF previews, a 1,003-photo grid, the Photos view, and a real terminal session. The user's clipboard is restored after the checks. Physical mouse configuration and individual camera models still need manual verification.
+The UI smoke checks open a real AppKit window. They exercise path navigation, side-button events, filtering, selection, clipboard copy/paste, themes, CRT hit testing, inspector resizing, generated HIF/RAF previews, a 1,003-photo grid, the Photos view, a real terminal session, tab/pane shortcuts, independent pane state, focused action routing, retained shell sessions, tab cleanup, pressed toolbar states, and terminal divider resizing. The user's clipboard is restored after the checks. Physical mouse configuration and individual camera models still need manual verification.
 
 To additionally verify an existing mounted share without modifying its files:
 
@@ -64,7 +64,7 @@ To additionally verify an existing mounted share without modifying its files:
 bash scripts/capture-readme.sh
 ```
 
-This builds the app and captures three real AppKit windows. macOS may ask for screen-recording permission. The capture windows briefly float above other windows to keep their size consistent with desktop tiling tools.
+This builds the app and captures four real AppKit windows. macOS may ask for screen-recording permission. The capture windows briefly float above other windows to keep their size consistent with desktop tiling tools.
 
 The workflow:
 

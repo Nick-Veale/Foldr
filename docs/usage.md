@@ -6,7 +6,15 @@
 
 Click **Theme** in the toolbar, or press **⌘,**. Cream is the default, with warm parchment backgrounds and brown ink. Available themes are Cream, Vintage Macintosh, Windows 95, Gruvbox Light, Gruvbox Dark, Everforest, Ayu Mirage, Catppuccin Mocha, and Catppuccin Latte.
 
-The **CRT intensity** slider runs from Off to 100%, adjusting scanlines, a phosphor grille, and edge shading. The default is 35%. It is a static composited layer: no animation loop, flicker, screen capture, or per-frame processing. At zero it is hidden entirely. The overlay never receives mouse events. Theme and CRT settings survive restarts; switching themes preserves the current folder, filter, and selection.
+The **CRT intensity** slider runs from Off to 100%, adjusting scanlines, a phosphor grille, and edge shading. The default is 35%. It is a static composited layer: no animation loop, flicker, screen capture, or per-frame processing. At zero it is hidden entirely. The overlay never receives mouse events. Terminal, Inspector, and Theme buttons stay pressed while their panel is open. Theme and CRT settings survive restarts; switching themes preserves the current folder, filter, and selection.
+
+## Tabs and panes
+
+**⌘T** opens a tab in the active pane’s directory. **⌃L** splits the current tab into side-by-side panes, starting the new pane in the same directory and view. The **+** and **Split pane** buttons do the same. Click inside a pane to activate it; the accent line marks it when the tab has more than one pane. The toolbar, filter field, sidebar, and inspector follow that pane.
+
+Each pane has independent navigation history, selection, filtering, view mode, and terminal session. Switching tabs preserves their views and does not reload the folder. Folder watchers still pick up filesystem changes. Drag between panes to resize their widths. Extra panes remain at least 320 points wide and can be reached by scrolling horizontally.
+
+Use **⇧⌘[ / ⇧⌘]** to switch tabs. **⌘W** closes the current tab; **⌃⇧W** closes the current pane. The × buttons offer the same actions. Closing the last tab closes the window; **⇧⌘W** closes the entire window. Closing a pane or tab ends its terminal sessions and asks before interrupting a foreground command. A file operation must finish before its pane can close. Tabs and panes are not restored after quitting.
 
 ## Network servers
 
@@ -18,7 +26,9 @@ The connection sheet discovers nearby SMB/AFP servers while it is open. If a ser
 
 macOS may request Local Network permission for discovery. If discovery is unavailable, you can still connect by address. Existing shares are shown without reconnecting. A slow server read does not prevent a new local-folder read from starting; Back can abandon a pending navigation.
 
-## Browsing, photos, and terminal
+<a id="browsing-photos-and-terminal"></a>
+
+## Browsing and photos
 
 Click **Tiles** above the file list, or press **⌘2**, for an image grid. **⌘1** returns to the list. All three views support multi-selection, the same file actions, and Space for Quick Look. The selected view is remembered. Only visible tiles request thumbnails; requests are canceled as tiles leave view. Grid and inspector share a 64 MiB cache and at most three ImageIO decoding workers.
 
@@ -32,16 +42,25 @@ HIF files are decoded as HEIF. RAF files use their bounded embedded JPEG preview
 
 Select files and press **⇧⌘G** to name a new folder and move the selection into it. Existing names are never overwritten. A partial failure attempts to return already-moved items; if recovery is blocked, Foldr reports their remaining paths without deleting them.
 
-Click the **terminal icon** beside Inspector, or press **⌃`**, to open a shell in the current folder. Hiding the drawer keeps its process and output. Browsing elsewhere does not inject commands into a running shell. **cd here** inserts a quoted command for the folder you're browsing; press Return to execute it. It refuses to insert while a foreground program is running. Exiting the shell allows **cd here** to start a fresh session. Closing Foldr ends the session and asks before interrupting a foreground command.
-
 **Back** always goes up one directory, including when Foldr first opens or you jump to a folder using the sidebar or path bar. **Forward** goes down one level along the path you backed out of. Multiple Back clicks can be retraced with multiple Forward clicks. Opening a different folder clears that return path; refreshing keeps it. The mouse, toolbar arrows, and ⌘[ / ⌘] shortcuts all follow this rule. The Up button and ⌘↑ also climb one level and allow Forward to return.
 
 For an MX Master 3S, Foldr accepts ordinary side-button events and the navigation swipe events sent by Logi Options+. If Options+ has a custom app-specific mapping for Foldr, assign Back/Forward or the shortcuts **⌘[ / ⌘]**.
+
+## Terminal
+
+Click the **terminal icon** beside Inspector, or press **Control + backtick**, to open a shell in the current folder. Drag the divider above the terminal to change its height, or double-click it to reset. The chosen height is remembered for future sessions. Hiding the drawer keeps its process, output, and height; switching tabs also keeps the shell alive.
+
+With zsh (the macOS default), the terminal automatically follows its pane’s folder, even while hidden. Text you have started typing stays intact and runs only when you press Return. A running command, input-reading program, or multiline command finishes in its original folder; at the next prompt, the terminal follows the latest folder you visited.
+
+A manual `cd` stays in effect until you navigate in the browser again; **Sync folder** returns to the pane’s folder immediately when the shell is ready. Exiting the shell exposes **Restart**, which starts in the current folder. Your zsh startup files still load. Other configured shells retain the manual **cd here** button. Closing Foldr ends the session and asks before interrupting a foreground command.
 
 ## Keyboard
 
 | Action | Shortcut |
 | --- | --- |
+| New tab / new pane | ⌘T / ⌃L |
+| Close tab / pane / window | ⌘W / ⌃⇧W / ⇧⌘W |
+| Previous / next tab | ⇧⌘[ / ⇧⌘] |
 | Edit full path | ⌘L |
 | Back / forward | ⌘[ / ⌘] |
 | Back / forward with mouse | Side buttons 4 / 5 (AppKit numbers 3 / 4) |
@@ -53,7 +72,7 @@ For an MX Master 3S, Foldr accepts ordinary side-button events and the navigatio
 | New folder | ⇧⌘N |
 | New folder with selection | ⇧⌘G |
 | List / image tiles / grouped Photos | ⌘1 / ⌘2 / ⌘3 |
-| Terminal drawer | ⌃` |
+| Terminal drawer | Control + backtick |
 | Copy / paste | ⌘C / ⌘V |
 | Move copied files here | ⌥⌘V |
 | Copy full path | ⇧⌘C |

@@ -4,29 +4,56 @@
 
 <h1 align="center">Foldr</h1>
 
-<p align="center">A fast, native macOS file browser with a retro Macintosh feel.</p>
-<p align="center"><strong>macOS 13+</strong> · Swift + AppKit · Nine themes · Adjustable CRT texture</p>
+<p align="center">A fast, native macOS file browser with a built-in terminal and a retro Macintosh feel.</p>
+<p align="center"><strong>macOS 13+</strong> · Swift + AppKit · Tabs &amp; panes · Nine themes</p>
 
 <p align="center">
+  <a href="#built-in-terminal">Terminal</a> ·
+  <a href="#tabs-and-panes">Tabs &amp; panes</a> ·
+  <a href="#three-ways-to-browse">Photo browsing</a> ·
   <a href="#get-started">Get started</a> ·
-  <a href="#three-ways-to-browse">Screenshots</a> ·
-  <a href="docs/usage.md">User guide</a> ·
-  <a href="docs/development.md">Development</a>
+  <a href="docs/usage.md">User guide</a>
 </p>
 
-![Foldr in Cream: a full path bar, folder tree, file list, and image inspector showing an original landscape illustration.](docs/images/cream-list.png)
+![Foldr in Everforest: image tiles, an image inspector, and a built-in terminal running commands in the same folder.](docs/images/everforest-terminal.png)
 
-*Cream theme, list view. Every screenshot uses generated demo artwork and sample files—no personal photos.*
+*File browsing and a live terminal in one window. Every screenshot uses generated demo artwork and sample files—no personal photos.*
+
+## Built-in terminal
+
+Open a folder, press **Control + backtick**, and run a command right there: `git status`, `ls -lah`, or whatever the job needs. Navigate to another folder and the terminal follows. Each pane has its own interactive shell.
+
+- **Follows your folders.** With zsh, the terminal changes directory as you browse, even while the drawer is hidden. There is no need to copy paths or keep typing `cd`.
+- **Keeps your input intact.** Anything you have started typing stays at the prompt. Following a folder never submits your unfinished command.
+- **Lets running commands finish.** Programs and multiline commands keep their original directory. When the prompt returns, the terminal follows the latest folder you visited.
+- **Keeps the session alive.** Hide the drawer or switch tabs and return to the same shell, output, and running work.
+- **Makes room when you need it.** Drag the terminal’s top divider to change its height; double-click to reset. The chosen height is remembered.
+
+Click the terminal icon beside Inspector to show or hide it. Your zsh startup configuration still loads. If you use `cd` yourself, **Sync folder** returns the shell to the folder shown in that pane. Other configured shells retain the manual **cd here** button.
+
+[More about terminal behavior →](docs/usage.md#terminal)
+
+## Tabs and panes
+
+Press **⌘T** to open a new tab in the current folder. Press **⌃L** to add a side-by-side pane inside that tab, starting in the same directory and view.
+
+Each pane keeps its own path, selection, filter, view mode, navigation history, and terminal session. Click a pane to direct the toolbar, sidebar, and inspector to it. Drag between panes to adjust their widths; extra panes scroll horizontally when the window gets crowded.
+
+![Cream theme with two tabs, side-by-side file panes, and a resizable terminal drawer.](docs/images/cream-workspace.png)
+
+Switching tabs preserves the views without reloading their folders. **⇧⌘[ / ⇧⌘]** switches tabs, **⌘W** closes the current tab, and **⌃⇧W** closes the current pane. Tabs and panes are kept for the current session; they are not restored after quitting.
 
 ## A familiar place for your files
 
-Foldr puts the full folder path at the top and keeps everyday file operations close by. Browse a folder tree, preview images, connect to your home server, or open a terminal without leaving the window.
+Foldr puts the full folder path at the top and keeps everyday file operations close by.
 
-- **Everyday essentials.** New folders, rename, multi-select, copy/paste, move, and Trash. Press **⇧⌘G** to move a selection into a new named folder.
-- **A proper path bar.** Type a path, paste a `file://` URL, or use `~`. Back climbs to the parent folder; Forward retraces the folders you backed out of. Mouse side buttons work too.
-- **Room for previews.** Drag the inspector divider to enlarge images, or press Space for macOS Quick Look. HIF/HEIF and RAF embedded previews are supported.
-- **Your files, wherever they live.** Browse mounted network shares and external drives, or connect to a server with **⌘K**.
-- **A quieter kind of retro.** Pixel-style icons, subtle striped chrome, nine themes, and a CRT intensity slider that goes all the way to Off.
+- **Everyday essentials.** Create folders, rename, multi-select, copy/paste, move, and send files to Trash. Press **⇧⌘G** to name a new folder and move the selection into it, in the same directory.
+- **A proper path bar.** Type a path, paste a `file://` URL, or use `~`. Back climbs one level up the folder tree; Forward retraces the folders you backed out of. Mouse side buttons work too, including navigation gestures from Logi Options+.
+- **Find what you need.** Filter the current folder, sort the list by name, kind, size, or date, and toggle hidden files. Folder listings refresh as items are added, removed, or renamed.
+- **Room for previews.** Drag the inspector’s left divider to enlarge images, or press Space for macOS Quick Look. Inspector width is remembered, and double-clicking the divider resets it. HIF/HEIF and RAF embedded previews are supported.
+- **Your files, wherever they live.** Browse external drives and mounted network shares, or press **⌘K** to connect to an SMB, AFP, or NFS server. Mounted shares appear in the sidebar; nearby SMB/AFP servers can be discovered in the connection dialog.
+
+![Foldr in Cream: a full path bar, folder tree, file list, and resizable image inspector showing an original landscape illustration.](docs/images/cream-list.png)
 
 ## Three ways to browse
 
@@ -38,23 +65,23 @@ Foldr puts the full folder path at the top and keeps everyday file operations cl
 
 ### One shot, one preview
 
-Photos groups matching filenames and displays the HIF or JPG, with a **+ RAF** badge for its RAW companion. Arrow keys, previews, and file actions use the displayed photo. Right-click **Show RAW companion in List** when you want the original RAW.
+Photos groups files with the same filename stem and displays the HIF or JPG, with a **+ RAF** badge for its RAW companion. HIF/HEIF/HEIC takes preference over JPG/JPEG when both exist. Arrow keys, previews, and file actions use the displayed photo; the RAW stays separate. Right-click **Show RAW companion in List** when you want to work with it.
 
 ![Photos view in Ayu Mirage, showing eight generated landscapes grouped with their RAF companions and a larger image preview.](docs/images/ayu-photos.png)
 
-**Remove all RAWs…** opens a dialog with copyable preview and recursive cleanup commands. Foldr never runs them. The removal command permanently deletes RAF files in the current folder and its subfolders; it does not use Trash. [Read about photo browsing and cleanup →](docs/usage.md#browsing-photos-and-terminal)
+**Remove all RAWs…** opens a dialog with commands to preview and recursively remove RAF files from the current folder and its subfolders. Foldr provides the commands to copy; it never executes them. The removal command permanently deletes matching RAF files, keeping HIF/JPG files. It does not use Trash.
 
-### A terminal, right where you're working
+[Photo grouping, preview support, and cleanup details →](docs/usage.md#browsing-and-photos)
 
-Open the terminal drawer beside Inspector, or press **⌃`**. It starts an interactive shell in the current folder and keeps the session alive when hidden. **cd here** lets you follow the folder you're browsing when you're ready.
+## Make it feel like your Mac
 
-![Tiles view in Everforest with a native terminal drawer listing the generated demo workspace.](docs/images/everforest-terminal.png)
-
-### Pick your palette
+Cream is the default: warm backgrounds, pixel-style icons, and subtle striped chrome. Choose from nine themes:
 
 **Cream · Vintage Macintosh · Windows 95 · Gruvbox Light · Gruvbox Dark · Everforest · Ayu Mirage · Catppuccin Mocha · Catppuccin Latte**
 
-Open **Theme** or press **⌘,**. The theme, CRT intensity, view mode, and inspector width are remembered across launches.
+Open **Theme** or press **⌘,** to change the palette and adjust **CRT intensity**, from Off to full scanlines and edge shading. Terminal, Inspector, and Theme buttons stay pressed while their panel is open.
+
+Theme, CRT intensity, view mode, inspector width, and terminal height are remembered across launches.
 
 ## Get started
 
@@ -83,18 +110,27 @@ open build/Foldr.app --args --path ~/Downloads
 
 ## Keyboard essentials
 
+⌘ = Command · ⌃ = Control · ⇧ = Shift · ⌥ = Option
+
 | Action | Shortcut |
 | --- | --- |
+| Show / hide terminal | Control + backtick |
+| New tab / new pane | ⌘T / ⌃L |
+| Close tab / pane / window | ⌘W / ⌃⇧W / ⇧⌘W |
+| Previous / next tab | ⇧⌘[ / ⇧⌘] |
+| List / Tiles / Photos | ⌘1 / ⌘2 / ⌘3 |
 | Edit the full path | ⌘L |
 | Back to parent / forward into previous folder | ⌘[ / ⌘] |
 | Filter the current folder | ⌘F |
 | Quick Look | Space |
 | Copy / paste | ⌘C / ⌘V |
 | Move copied files here | ⌥⌘V |
+| Copy full path | ⇧⌘C |
 | New folder | ⇧⌘N |
 | New folder with selection | ⇧⌘G |
 | Rename | Return |
-| Toggle Inspector | ⌥⌘I |
+| Show / hide Inspector | ⌥⌘I |
+| Show / hide hidden files | ⇧⌘. |
 | Connect to server | ⌘K |
 | Theme and CRT settings | ⌘, |
 
@@ -102,13 +138,13 @@ open build/Foldr.app --args --path ~/Downloads
 
 ## Built to stay responsive
 
-Foldr uses Swift and AppKit, with native table rows and collection views that reuse visible items. Directory reads, sorting, grouping, and bulk file operations run away from the interface thread. Thumbnails load only for visible tiles, with a shared 64 MiB cache and at most three decoding workers.
+Foldr uses Swift and AppKit, with native table rows and collection views that reuse visible items. Directory reads, sorting, grouping, and bulk file operations run away from the interface thread. Thumbnails load only for visible tiles, with a shared 64 MiB cache and at most three decoding workers. Larger inspector previews load after resizing settles.
 
-The folder tree reads branches as you expand them. The terminal starts only when opened. CRT texture is static: no animation loop or per-frame processing. There is no web runtime, analytics, or recursive disk index.
+The folder tree reads branches as you expand them. Shells start only when you open a terminal, and folder following is driven by shell events. Tabs retain their views when you switch. CRT texture is static, with no animation loop or per-frame processing. There is no web runtime, analytics, or recursive disk index.
 
 ## Current scope
 
-Foldr is a standalone file browser. It does not replace Finder's desktop or system file dialogs. It currently has one window; tabs, drag-and-drop, file-operation undo, and operation cancellation are not implemented yet. Camera preview support depends on macOS codecs and installed preview extensions.
+Foldr is a standalone file browser. It does not replace Finder's desktop or system file dialogs. It currently has one window with tabs and panes. Tab restoration across launches, drag-and-drop, file-operation undo, and operation cancellation are not implemented yet. Camera preview support depends on macOS codecs and installed preview extensions. Automatic terminal folder following currently supports zsh; other shells use manual synchronization.
 
 ## Development
 
@@ -116,7 +152,7 @@ Foldr is a standalone file browser. It does not replace Finder's desktop or syst
 bash scripts/test.sh
 ```
 
-The test suite covers filesystem behavior, photo grouping, cleanup commands, and native UI flows using temporary fixtures. [Build details, test coverage, and screenshot generation →](docs/development.md)
+The test suite covers filesystem behavior, photo grouping, cleanup commands, previews, tabs and panes, terminal resizing, and automatic folder following—including unfinished input and running commands—using temporary fixtures. [Build details, test coverage, and screenshot generation →](docs/development.md)
 
 The terminal is powered by [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm). The screenshots contain original illustrations generated by the [demo script](scripts/make-demo.swift).
 

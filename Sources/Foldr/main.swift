@@ -15,7 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil); return
         }
         let screenshotPath = argument("--screenshot")
-        let smokeTest = CommandLine.arguments.contains("--smoke-test")
+        let terminalFollowOnly = CommandLine.arguments.contains("--terminal-follow-smoke-test")
+        let workspaceSmokeOnly = CommandLine.arguments.contains("--workspace-smoke-test")
+        let smokeTest = CommandLine.arguments.contains("--smoke-test") || workspaceSmokeOnly || terminalFollowOnly
         let documentationRoot = argument("--demo-root").map { URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL }
         if documentationRoot != nil && (screenshotPath == nil || argument("--path") == nil) {
             fputs("--demo-root requires --screenshot and an explicit --path inside the demo folder.\n", stderr); exit(1)
@@ -36,12 +38,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         // Do not synchronously stat a remembered network folder before showing the window.
-        let controller = BrowserWindowController(startingAt: url, documentationRoot: documentationRoot); browser = controller
-        controller.suppressAlerts = screenshotPath != nil || smokeTest
+        let workspace = BrowserWindowController(startingAt: url, documentationRoot: documentationRoot); browser = workspace
+        let controller = workspace.activePane!
+        workspace.suppressAlerts = screenshotPath != nil || smokeTest
         if documentationRoot != nil { controller.window?.level = .floating }
         NSApp.applicationIconImage = makeAppIcon()
-        buildMenus(controller)
-        controller.showWindow(nil)
+        buildMenus(workspace)
+        workspace.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
         controller.window?.makeKeyAndOrderFront(nil)
         controller.focusFiles()
@@ -55,7 +58,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let raw = argument("--inspector-width"), let width = Double(raw) { controller.inspectorSplit.setInspectorWidth(width, persist: false) }
         if smokeTest {
             Task {
-                do { try await runSmokeTest(controller); NSApp.terminate(nil) }
+                do {
+                    if !terminalFollowOnly {
+                        if !workspaceSmokeOnly { try await runSmokeTest(controller) }
+                        try await runWorkspaceSmokeTest(workspace)
+                    }
+                    try await runTerminalFollowSmokeTest(workspace)
+                    NSApp.terminate(nil)
+                }
                 catch { fputs("UI SMOKE FAILED: \(error)\n", stderr); exit(1) }
             }
         }
@@ -66,7 +76,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let row = controller.entries.firstIndex(where: { $0.kind == "Image" }) {
                     controller.table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
                 }
+                if CommandLine.arguments.contains("--split") {
+                    workspace.newPane()
+                    workspace.activePane.setViewMode(.tiles, persist: false)
+                    workspace.activate(controller)
+                }
+                if CommandLine.arguments.contains("--extra-tab") { workspace.newTab(); workspace.selectTab(workspace.tabs[0]) }
                 if CommandLine.arguments.contains("--terminal") { controller.toggleTerminal() }
+                if let raw = self.argument("--terminal-height"), let height = Double(raw) { controller.terminalSplit.setTerminalHeight(height, persist: false) }
+                if CommandLine.arguments.contains("--theme-picker") { workspace.showAppearance() }
                 if documentationRoot != nil {
                     controller.sidebar.outline.expandItem(controller.sidebar.outline.item(atRow: 0))
                     // A clean shell, with only a fixed read-only command in the staged folder.
@@ -112,8 +130,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         browser?.confirmTerminalClose() == false ? .terminateCancel : .terminateNow
     }
-    func applicationWillTerminate(_ notification: Notification) { browser?.terminalPane.shutdown() }
-    private func buildMenus(_ browser: BrowserWindowController) {
+    func applicationWillTerminate(_ notification: Notification) { browser?.shutdown() }
+    private func buildMenus(_ workspace: BrowserWindowController) {
+        let browser = workspace.activePane!
         let main = NSMenu()
         func submenu(_ title: String) -> NSMenu {
             let item = NSMenuItem(); item.title = title
@@ -132,6 +151,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item(app, "Show All", #selector(NSApplication.unhideAllApplications(_:)))
         app.addItem(.separator()); item(app, "Quit Foldr", #selector(NSApplication.terminate(_:)), "q")
         let file = submenu("File")
+        item(file, "New Tab", #selector(workspace.newTab), "t", target: workspace)
+        item(file, "New Pane", #selector(workspace.newPane), "l", .control, target: workspace)
+        file.addItem(.separator())
         item(file, "New Folder…", #selector(browser.newFolder), "n", [.command, .shift], target: browser)
         item(file, "New Folder with Selection…", #selector(browser.groupSelected), "g", [.command, .shift], target: browser)
         item(file, "Remove All RAWs…", #selector(browser.showRawCleanup), target: browser)
@@ -140,7 +162,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item(file, "Rename…", #selector(browser.renameFile), target: browser)
         file.addItem(.separator())
         item(file, "Move to Trash…", #selector(browser.trashFiles), "\u{8}", target: browser)
-        item(file, "Close Window", #selector(NSWindow.performClose(_:)), "w")
+        item(file, "Close Tab", #selector(workspace.closeCurrentTab), "w", target: workspace)
+        item(file, "Close Pane", #selector(workspace.closeCurrentPane), "w", [.control, .shift], target: workspace)
+        item(file, "Close Window", #selector(NSWindow.performClose(_:)), "w", [.command, .shift])
         let edit = submenu("Edit")
         item(edit, "Undo", Selector(("undo:")), "z")
         item(edit, "Redo", Selector(("redo:")), "z", [.command, .shift])
@@ -171,11 +195,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let window = submenu("Window")
         item(window, "Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")
         item(window, "Zoom", #selector(NSWindow.performZoom(_:)))
+        window.addItem(.separator())
+        item(window, "Next Tab", #selector(workspace.nextTab), "]", [.command, .shift], target: workspace)
+        item(window, "Previous Tab", #selector(workspace.previousTab), "[", [.command, .shift], target: workspace)
         NSApp.windowsMenu = window
         NSApp.mainMenu = main
     }
     @objc private func showAbout() {
-        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.4.3", .version: "11", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
+        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.1", .version: "13", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
     }
 }
 

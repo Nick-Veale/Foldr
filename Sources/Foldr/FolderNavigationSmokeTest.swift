@@ -2,7 +2,7 @@ import AppKit
 import FoldrCore
 
 @MainActor
-func runFolderNavigationSmokeTest(_ browser: BrowserWindowController) async throws {
+func runFolderNavigationSmokeTest(_ browser: BrowserPaneController) async throws {
     let fm = FileManager.default, previous = browser.currentDirectory
     let root = fm.temporaryDirectory.appendingPathComponent("FoldrNavigation-\(UUID().uuidString)")
     try fm.createDirectory(at: root, withIntermediateDirectories: false)

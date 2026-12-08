@@ -7,7 +7,7 @@ enum SmokeFailure: Error, CustomStringConvertible {
 }
 
 @MainActor
-func runSmokeTest(_ browser: BrowserWindowController) async throws {
+func runSmokeTest(_ browser: BrowserPaneController) async throws {
     browser.setGrid(false, persist: false)
     let fm = FileManager.default
     let root = fm.temporaryDirectory.appendingPathComponent("FoldrUI-\(UUID().uuidString)")

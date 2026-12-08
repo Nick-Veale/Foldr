@@ -17,10 +17,11 @@ APP="$REPO_ROOT/build/Foldr.app/Contents/MacOS/Foldr"
 COMMON=(--demo-root "$DEMO_ROOT" --crt 0.18 --inspector-width 300)
 "$APP" "${COMMON[@]}" --path "$DEMO_ROOT/Studio" --list --theme cream --screenshot "$REPO_ROOT/docs/images/cream-list.png"
 "$APP" "${COMMON[@]}" --path "$DEMO_ROOT/Studio/Field Studies" --photos --theme ayuMirage --screenshot "$REPO_ROOT/docs/images/ayu-photos.png"
-"$APP" "${COMMON[@]}" --path "$DEMO_ROOT/Studio/Exports" --tiles --terminal --theme everforest --screenshot "$REPO_ROOT/docs/images/everforest-terminal.png"
+"$APP" "${COMMON[@]}" --path "$DEMO_ROOT/Studio/Exports" --tiles --terminal --terminal-height 240 --theme everforest --screenshot "$REPO_ROOT/docs/images/everforest-terminal.png"
+"$APP" "${COMMON[@]}" --path "$DEMO_ROOT/Studio/Exports" --tiles --split --extra-tab --terminal --terminal-height 260 --theme cream --screenshot "$REPO_ROOT/docs/images/cream-workspace.png"
 # The application icon is drawn by Foldr itself; it contains no user content.
 cp "$REPO_ROOT/build/icon.png" "$REPO_ROOT/docs/images/icon.png"
-for shot in cream-list ayu-photos everforest-terminal; do
+for shot in cream-list ayu-photos everforest-terminal cream-workspace; do
     test -s "$REPO_ROOT/docs/images/$shot.png"
 done
 printf 'README screenshots are in %s/docs/images\n' "$REPO_ROOT"
