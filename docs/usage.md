@@ -2,6 +2,18 @@
 
 [Back to the README](../README.md)
 
+## Default file browser
+
+Install **Foldr.app** in **Applications**, then choose **Foldr → Default File Browser… → Use Foldr** from the menu bar. Quit and reopen apps such as Raycast afterward. Log out and back in when convenient to finish applying the folder-browser setting.
+
+Foldr registers as a folder viewer and saves the folder association and file-viewer preferences used by compatible **Show in Finder**, **Reveal in Finder**, and **Open in Finder** actions. It does not change which apps open individual documents, photos, or other file types. A quick check after logging back in is `open ~/Downloads` in Terminal.
+
+Incoming folder requests reuse an existing pane at that location or open a new tab. A reveal request opens the enclosing folder and selects the requested items; it clears the pane’s filter, shows hidden items when needed, and switches Photos to List so RAW companions can be selected. Files explicitly sent to Foldr are revealed rather than executed. Requests wait for an open rename or confirmation sheet to finish. Network metadata checks run off the main thread.
+
+This does not replace the desktop or the system’s Open and Save dialogs. Some apps explicitly launch Finder and ignore the default file browser. Restarting those apps will not change that behavior. The same limitations apply to other third-party browsers; see the [ForkLift documentation](https://binarynights.com/manual) and [Path Finder guidance](https://support.cocoatech.com/hc/en-us/articles/43506008623508-Make-Path-Finder-Your-Default-File-Browser).
+
+To undo the change, choose **Foldr → Default File Browser… → Use Finder**, then log out and back in. Switch back before uninstalling Foldr.
+
 ## Appearance
 
 Click **Theme** in the toolbar, or press **⌘,**. Cream is the default, with warm parchment backgrounds and brown ink. Available themes are Cream, Vintage Macintosh, Windows 95, Windows XP (Luna), Mac OS X (Aqua), Mac OS X (Brushed Metal), Gruvbox Light, Gruvbox Dark, Everforest, Ayu Mirage, Catppuccin Mocha, and Catppuccin Latte.

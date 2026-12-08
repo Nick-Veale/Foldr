@@ -6,12 +6,19 @@
     <key>CFBundleIdentifier</key><string>app.foldr.mac</string>
     <key>CFBundleExecutable</key><string>Foldr</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.5.9</string>
-    <key>CFBundleVersion</key><string>21</string>
+    <key>CFBundleShortVersionString</key><string>0.5.10</string>
+    <key>CFBundleVersion</key><string>22</string>
     <key>CFBundleIconFile</key><string>Foldr</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>FoldrApplication</string>
+    <key>CFBundleDocumentTypes</key>
+    <array><dict>
+        <key>CFBundleTypeName</key><string>Folder</string>
+        <key>CFBundleTypeRole</key><string>Viewer</string>
+        <key>LSHandlerRank</key><string>Alternate</string>
+        <key>LSItemContentTypes</key><array><string>public.folder</string></array>
+    </dict></array>
     <key>NSDocumentsFolderUsageDescription</key><string>Foldr needs access to show and manage the files in your Documents folder.</string>
     <key>NSDesktopFolderUsageDescription</key><string>Foldr needs access to show and manage the files on your Desktop.</string>
     <key>NSDownloadsFolderUsageDescription</key><string>Foldr needs access to show and manage the files in your Downloads folder.</string>

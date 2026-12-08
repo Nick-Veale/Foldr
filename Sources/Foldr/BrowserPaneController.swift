@@ -66,7 +66,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         let f = DateFormatter(); f.dateFormat = "dd MMM yyyy"; return f
     }()
 
-    init(workspace: BrowserWindowController, startingAt url: URL, copying source: BrowserPaneController? = nil) {
+    init(workspace: BrowserWindowController, startingAt url: URL, copying source: BrowserPaneController? = nil, selecting selection: [URL] = []) {
         self.workspace = workspace
         allowsHomeFallback = workspace.documentationRoot == nil
         super.init(nibName: nil, bundle: nil)
@@ -79,7 +79,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         }
         let savedMode = UserDefaults.standard.string(forKey: "fileViewMode").flatMap(FileViewMode.init(rawValue:))
         setViewMode(source?.viewMode ?? savedMode ?? (UserDefaults.standard.bool(forKey: "imageGrid") ? .tiles : .list), persist: false)
-        applyAppearance(); navigate(url)
+        applyAppearance(); revealExternalSelection(selection, in: url)
     }
     required init?(coder: NSCoder) { fatalError() }
     func dispose() {
@@ -232,6 +232,16 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
             let item = NSMenuItem(title: title, action: action, keyEquivalent: ""); item.target = self; menu.addItem(item)
         }
         table.menu = menu
+    }
+
+    func revealExternalSelection(_ selection: [URL], in directory: URL) {
+        if !selection.isEmpty {
+            // A requested RAW or hidden file must remain visible even when the
+            // current view groups companions or the pane has a filter.
+            if viewMode == .photos { setViewMode(.list, persist: false) }
+            if selection.contains(where: { $0.lastPathComponent.hasPrefix(".") }) { showHidden = true; sidebar.showHidden = true }
+        }
+        navigate(directory, selecting: selection)
     }
 
     func navigate(_ url: URL, newNavigation: FolderNavigation? = nil, refresh: Bool = false, selecting: [URL] = []) {
@@ -652,7 +662,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         field.selectText(nil)
     }
     func showError(_ error: Error) { showMessage("Couldn't complete that", error.localizedDescription) }
-    private func showMessage(_ title: String, _ message: String) {
+    func showMessage(_ title: String, _ message: String) {
         if suppressAlerts { fputs("\(title): \(message)\n", stderr); return }
         guard let window else { return }
         let alert = NSAlert(); alert.messageText = title; alert.informativeText = message; alert.alertStyle = .warning

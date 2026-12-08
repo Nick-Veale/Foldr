@@ -4,6 +4,9 @@ import FoldrCore
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var browser: BrowserWindowController?
+    let fileBrowserIntegration = FileBrowserIntegration()
+    func applicationWillFinishLaunching(_ notification: Notification) { fileBrowserIntegration.install() }
+    func application(_ application: NSApplication, open urls: [URL]) { fileBrowserIntegration.open(urls) }
     private var captured = false
     private func argument(_ name: String) -> String? {
         guard let i = CommandLine.arguments.firstIndex(of: name), CommandLine.arguments.indices.contains(i+1) else { return nil }
@@ -20,14 +23,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let previewPerformanceOnly = CommandLine.arguments.contains("--preview-performance-test")
         let thumbnailSmokeOnly = CommandLine.arguments.contains("--thumbnail-smoke-test")
         let workspaceSmokeOnly = CommandLine.arguments.contains("--workspace-smoke-test")
-        let smokeTest = CommandLine.arguments.contains("--smoke-test") || workspaceSmokeOnly || terminalFollowOnly || dragDropOnly || previewPerformanceOnly || thumbnailSmokeOnly
+        let fileBrowserSmokeOnly = CommandLine.arguments.contains("--file-browser-smoke-test")
+        let smokeTest = CommandLine.arguments.contains("--smoke-test") || workspaceSmokeOnly || terminalFollowOnly || dragDropOnly || previewPerformanceOnly || thumbnailSmokeOnly || fileBrowserSmokeOnly
         let documentationRoot = argument("--demo-root").map { URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL }
         if documentationRoot != nil && (screenshotPath == nil || argument("--path") == nil) {
             fputs("--demo-root requires --screenshot and an explicit --path inside the demo folder.\n", stderr); exit(1)
         }
         if let raw = argument("--theme"), let theme = AppTheme(rawValue: raw) { AppearanceSettings.shared.setTheme(theme, persist: false) }
         if let raw = argument("--crt"), let amount = Double(raw) { AppearanceSettings.shared.setCRT(amount, persist: false) }
-        let requested = argument("--path") ?? UserDefaults.standard.string(forKey: "lastDirectory")
+        let requested = argument("--path") ?? (fileBrowserIntegration.receivedRequest ? nil : UserDefaults.standard.string(forKey: "lastDirectory"))
         let home = FileManager.default.homeDirectoryForCurrentUser
         let url = requested.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) } ?? home
         if let documentationRoot {
@@ -47,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if documentationRoot != nil { controller.window?.level = .floating }
         NSApp.applicationIconImage = makeAppIcon()
         buildMenus(workspace)
+        fileBrowserIntegration.attach(to: workspace)
         workspace.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
         controller.window?.makeKeyAndOrderFront(nil)
@@ -62,6 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if smokeTest {
             Task {
                 do {
+                    if fileBrowserSmokeOnly {
+                        try await runFileBrowserIntegrationSmokeTest(workspace, integration: fileBrowserIntegration)
+                        NSApp.terminate(nil); return
+                    }
                     if thumbnailSmokeOnly {
                         if let path = argument("--orientation-file") {
                             try await runCameraOrientationSmokeTest(URL(fileURLWithPath: path))
@@ -81,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         if !workspaceSmokeOnly { try await runSmokeTest(controller) }
                         try await runWorkspaceSmokeTest(workspace)
                         try await runDragDropSmokeTest(workspace)
+                        try await runFileBrowserIntegrationSmokeTest(workspace, integration: fileBrowserIntegration)
                     }
                     try await runTerminalFollowSmokeTest(workspace)
                     NSApp.terminate(nil)
@@ -164,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let app = submenu("Foldr")
         item(app, "About Foldr", #selector(showAbout), target: self)
         item(app, "Appearance…", #selector(browser.showAppearance), ",", target: browser)
+        item(app, "Default File Browser…", #selector(showDefaultFileBrowser), target: self)
         app.addItem(.separator())
         item(app, "Hide Foldr", #selector(NSApplication.hide(_:)), "h")
         item(app, "Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option])
@@ -220,8 +231,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.windowsMenu = window
         NSApp.mainMenu = main
     }
+    @objc private func showDefaultFileBrowser() {
+        if let browser { DefaultFileBrowser.show(in: browser) }
+    }
     @objc private func showAbout() {
-        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.9", .version: "21", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
+        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.10", .version: "22", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
     }
 }
 

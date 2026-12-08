@@ -131,8 +131,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
         crtOverlay.frame = root.bounds; crtOverlay.autoresizingMask = [.width, .height]
     }
 
-    private func addTab(startingAt url: URL, copying source: BrowserPaneController?) {
-        let pane = BrowserPaneController(workspace: self, startingAt: url, copying: source)
+    private func addTab(startingAt url: URL, copying source: BrowserPaneController?, selecting selection: [URL] = []) {
+        let pane = BrowserPaneController(workspace: self, startingAt: url, copying: source, selecting: selection)
         let tab = WorkspaceTab(pane: pane); tabs.append(tab)
         tabContainer.addSubview(tab.view); tab.view.frame = tabContainer.bounds; tab.view.autoresizingMask = [.width, .height]
         let button = WorkspaceTabButton(); tabButtons[tab.id] = button; tabStack.addArrangedSubview(button)
@@ -143,6 +143,24 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
     @objc func newTab() {
         guard window?.attachedSheet == nil, let source = activePane else { return }
         addTab(startingAt: source.currentDirectory, copying: source)
+    }
+    func openExternally(_ request: ExternalFolderRequest, useInitialPane: Bool = false) {
+        // Preserve unrelated tabs and terminal sessions. Reuse a loaded pane
+        // only when it already shows the requested folder and is not busy.
+        if useInitialPane {
+            activePane.revealExternalSelection(request.selection, in: request.directory)
+        } else if let tab = tabs.first(where: { tab in tab.panes.contains(where: {
+            $0.currentDirectory == request.directory && !$0.isLoading && !$0.isPerformingOperation
+        }) }), let pane = tab.panes.first(where: {
+            $0.currentDirectory == request.directory && !$0.isLoading && !$0.isPerformingOperation
+        }) {
+            selectTab(tab); activate(pane)
+            activePane.revealExternalSelection(request.selection, in: request.directory)
+        } else {
+            addTab(startingAt: request.directory, copying: activePane, selecting: request.selection)
+        }
+        window?.deminiaturize(nil); showWindow(nil); window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true); activePane.focusFiles()
     }
     @objc func newPane() {
         guard window?.attachedSheet == nil, let source = activePane else { return }

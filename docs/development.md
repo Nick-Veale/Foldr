@@ -54,6 +54,8 @@ bash scripts/test.sh --core-only
 
 The script configures Swift Testing for Command Line Tools installations that need an explicit framework search path.
 
+For external folder/reveal routing alone, run `.build/debug/Foldr --file-browser-smoke-test --path /private/tmp` after building. This checks launch-time queuing, the open delegate, reveal-event payloads, multi-file selection, RAW/hidden-file visibility, pane reuse, and requests received during a sheet. It never changes the default browser. macOS Launch Services delivery must also be checked using a registered `.app` bundle outside a temporary directory: open a folder with `open -a /path/to/Foldr.app /path/to/folder`, repeat while the app is running, and exercise `NSWorkspace.activateFileViewerSelecting` from another process. A process-local `NSFileViewer` argument override can test reveal delivery without changing global preferences.
+
 Core coverage includes name validation, hidden files, natural sorting, rename/copy/move collisions, symlink handling, grouping rollback, batch-move preflight and rollback, parent/descendant navigation, network-address parsing, malformed RAF headers, photo grouping, and recursive cleanup-command behavior. Cleanup commands are executed only against disposable test fixtures; the tests check that rendered images and files outside the target tree survive.
 
 The UI smoke checks open a real AppKit window. They exercise path navigation, side-button events, filtering, selection, clipboard copy/paste, themes, CRT hit testing, inspector resizing, generated HIF/RAF previews, a 1,003-photo grid, the Photos view, a real terminal session, tab/pane shortcuts, independent pane state, focused action routing, retained shell sessions, tab cleanup, pressed toolbar states, terminal divider resizing, and pane drag-and-drop (List/Tiles/Photos, multiple selections, cancellation, empty destinations, folder hit testing, same-pane folder moves, hover retargeting, collision recovery, rejection, listing refresh, tracking-loop navigation, hover timing/cancellation, original-source preservation, parent-folder drops, and multi-file spring loading through three folder levels). The user's clipboard is restored after the checks. Physical mouse configuration and individual camera models still need manual verification.
@@ -82,7 +84,7 @@ To additionally verify an existing mounted share without modifying its files:
 bash scripts/capture-readme.sh
 ```
 
-This builds the app and captures four real AppKit windows. macOS may ask for screen-recording permission. The capture windows briefly float above other windows to keep their size consistent with desktop tiling tools.
+This builds the app and captures four feature screenshots plus twelve real AppKit windows for the combined theme comparison. macOS may ask for screen-recording permission. The capture windows briefly float above other windows to keep their size consistent with desktop tiling tools. To refresh only the comparison, run `bash scripts/capture-readme.sh --themes-only`.
 
 The workflow:
 
