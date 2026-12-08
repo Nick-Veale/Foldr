@@ -83,6 +83,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
     }
     required init?(coder: NSCoder) { fatalError() }
     func dispose() {
+        if workspace?.dragNavigation.drag?.source === self { workspace?.dragNavigation.end() }
         dragRecords.removeAll(); fileDropSurface.clearDrag()
         generation += 1; sortGeneration += 1; watcher.stop(); filterWork?.cancel()
         onListingReady = nil; terminalPane.shutdown(); grid.reload([], selection: [])
@@ -93,7 +94,8 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
     }
     func becameActive() {
         sidebar.showHidden = showHidden; sidebar.highlight(currentDirectory)
-        showSelectionInInspector(); updateButtons()
+        inspector.suspendLoading(true)
+        showSelectionInInspector(); inspector.suspendLoading(isLoading); updateButtons()
     }
     @objc private func closePane() { workspace?.closePane(self) }
     var selectedEntries: [FileEntry] { table.selectedRowIndexes.compactMap { entries.indices.contains($0) ? entries[$0] : nil } }
@@ -148,7 +150,8 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         grid.collection.onPreview = table.onPreview; grid.collection.onParent = table.onParent
         grid.onSelection = { [weak self] indexes in self?.table.selectRowIndexes(indexes, byExtendingSelection: false) }
         grid.onDragWriter = { [weak self] row in self?.fileDragWriter(for: row) }
-        grid.onDragEnded = { [weak self] in self?.dragRecords.removeAll() }
+        grid.onDragBegan = { [weak self] session in self?.beginFileDrag(session) }
+        grid.onDragEnded = { [weak self] in self?.endFileDrag() }
         grid.isHidden = true; terminalPane.isHidden = true
         terminalPane.onClose = { [weak self] in self?.toggleTerminal() }
         let scroll = listScroll; scroll.documentView = table; scroll.hasVerticalScroller = true; scroll.hasHorizontalScroller = true
@@ -236,6 +239,10 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         if newNavigation == nil { proposed.visit(destination) }
         pendingNavigation = proposed
         generation += 1; sortGeneration += 1; let request = generation
+        if !refresh {
+            grid.suspendThumbnails(true)
+            if isActive { inspector.suspendLoading(true) }
+        }
         isLoading = true; updateButtons(); status.stringValue = "Reading \(destination.lastPathComponent.isEmpty ? "/" : destination.lastPathComponent)…"
         let selection = !selecting.isEmpty ? selecting : (refresh ? selectedEntries.map(\.url) : [])
         let hidden = showHidden
@@ -243,13 +250,23 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
             do {
                 let fetched = try await reader.list(destination, showHidden: hidden)
                 guard request == generation else { return }
-                let query = refresh ? search.stringValue : ""
                 var result: BrowserListing
                 while true {
                     let revision = sortGeneration, sort = self.sort, ascending = self.ascending, mode = viewMode
+                    let query = refresh ? search.stringValue : ""
                     result = await Task.detached(priority: .userInitiated) { BrowserListing.make(fetched, mode: mode, sort: sort, ascending: ascending, filter: query) }.value
                     guard request == generation else { return }
                     if revision == sortGeneration { break }
+                }
+                // Network shares can report attribute/access notifications while
+                // photos are being read. An unchanged listing must not tear down
+                // the grid, cancel its previews, or rearm its own watcher. Still
+                // honor filtering/view changes made while the read was in flight.
+                if refresh && destination == currentDirectory && fetched == allEntries && result.entries == entries && selecting.isEmpty {
+                    isLoading = false; pendingNavigation = nil
+                    grid.suspendThumbnails(false)
+                    if isActive { inspector.suspendLoading(false) }
+                    updateStatus(); updateButtons(); onListingReady?(); return
                 }
                 currentDirectory = destination; terminalPane.setBrowserDirectory(destination); allEntries = fetched
                 listing = result; entries = result.entries
@@ -261,6 +278,8 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
                 folderSubtitle.stringValue = destination.path == "/" ? "THE ROOT OF IT ALL" : "\(fetched.filter(\.isBrowsable).count) folders · \(fetched.filter { !$0.isBrowsable }.count) files"
                 workspace?.paneDidNavigate(self)
                 reloadTable(selecting: selection)
+                grid.suspendThumbnails(false)
+                if isActive { inspector.suspendLoading(false) }
                 watcher.watch(destination) { [weak self] in
                     guard let self, !self.operationInProgress, !self.isLoading else { return }
                     self.sidebar.invalidate(self.currentDirectory)
@@ -279,6 +298,8 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
             } catch {
                 guard request == generation else { return }
                 isLoading = false; pendingNavigation = nil
+                grid.suspendThumbnails(false)
+                if isActive { inspector.suspendLoading(false) }
                 pathField.stringValue = currentDirectory.path; updateStatus(); updateButtons(); showError(error)
                 let home = FileManager.default.homeDirectoryForCurrentUser
                 if allowsHomeFallback && navigation.current == nil && destination.path != home.path { navigate(home) }
@@ -381,6 +402,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         if let parent = next.back() { navigate(parent, newNavigation: next, selecting: child.map { [$0] } ?? []) }
     }
     @objc func goForward() { var next = intendedNavigation; if let child = next.forward() { navigate(child, newNavigation: next) } }
+    func canNavigateDuringDrag(_ direction: DragNavigationDirection) -> Bool { direction == .back ? intendedNavigation.canGoBack : intendedNavigation.canGoForward }
     @objc func goUp() { goBack() }
     @objc func refresh() { sidebar.invalidate(currentDirectory); navigate(currentDirectory, refresh: true) }
     @objc func focusPath() { window?.makeFirstResponder(pathField); pathField.selectText(nil) }
@@ -399,9 +421,11 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         navigate(url); focusFiles()
     }
     @objc func openSelected() {
-        guard !isLoading, !selectedEntries.isEmpty else { return }
+        guard !selectedEntries.isEmpty else { return }
+        // A watcher refresh must not swallow a folder double-click. Its URL is
+        // already known, and navigate() safely supersedes the older read.
         if selectedEntries.count == 1, let entry = selectedEntries.first, entry.isBrowsable { navigate(entry.url) }
-        else { for entry in selectedEntries { NSWorkspace.shared.open(entry.url) } }
+        else if !isLoading { for entry in selectedEntries { NSWorkspace.shared.open(entry.url) } }
     }
     @objc func toggleHidden() { showHidden.toggle(); sidebar.showHidden = showHidden; navigate(currentDirectory, refresh: true) }
     func focusFiles() { guard isActive else { return }; window?.makeFirstResponder(isGrid ? grid.collection : table) }
@@ -525,38 +549,75 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         return item
     }
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? { fileDragWriter(for: row) }
-    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) { dragRecords.removeAll() }
+    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, willBeginAt screenPoint: NSPoint, forRowIndexes rowIndexes: IndexSet) { beginFileDrag(session) }
+    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) { endFileDrag() }
+    private func beginFileDrag(_ session: NSDraggingSession) {
+        if let payload = resolveFileDrag(session.draggingPasteboard) { workspace?.dragNavigation.begin(payload) }
+    }
+    func endFileDrag() {
+        if workspace?.dragNavigation.drag?.source === self { workspace?.dragNavigation.end() }
+        dragRecords.removeAll()
+    }
     func resolveFileDrag(_ pasteboard: NSPasteboard) -> PaneFileDrag? {
         guard let items = pasteboard.pasteboardItems, !items.isEmpty else { return nil }
         let records = items.compactMap { $0.string(forType: PaneFileDrag.pasteboardType).flatMap { dragRecords[$0] } }
         guard records.count == items.count, let first = records.first, records.allSatisfy({ $0.directory == first.directory }) else { return nil }
         return PaneFileDrag(source: self, directory: first.directory, entries: records.map(\.entry))
     }
-    func canReceiveFileDrag(_ drag: PaneFileDrag) -> Bool {
-        guard drag.source !== self, let workspace, drag.source.workspace === workspace,
+    func fileDropTarget(at windowPoint: NSPoint) -> PaneFileDropTarget {
+        let background = PaneFileDropTarget(directory: currentDirectory, outline: nil)
+        let row: Int
+        let rect: NSRect
+        if isGrid {
+            let collection = grid.collection, point = collection.convert(windowPoint, from: nil)
+            guard collection.visibleRect.contains(point), let index = collection.indexPathForItem(at: point),
+                  let layout = collection.collectionViewLayout?.layoutAttributesForItem(at: index) else { return background }
+            row = index.item
+            rect = collection.convert(layout.frame.intersection(collection.visibleRect), to: fileDropSurface)
+        } else {
+            let point = table.convert(windowPoint, from: nil)
+            guard table.visibleRect.contains(point) else { return background }
+            row = table.row(at: point)
+            guard row >= 0 else { return background }
+            rect = table.convert(table.rect(ofRow: row).intersection(table.visibleRect), to: fileDropSurface)
+        }
+        guard entries.indices.contains(row), entries[row].isBrowsable else { return background }
+        return PaneFileDropTarget(directory: entries[row].url, outline: rect)
+    }
+    func canReceiveFileDrag(_ drag: PaneFileDrag, into directory: URL? = nil, forNavigation: Bool = false) -> Bool {
+        let destination = directory ?? currentDirectory
+        guard let workspace, drag.source.workspace === workspace,
               workspace.allPanes.contains(where: { $0 === self }), workspace.allPanes.contains(where: { $0 === drag.source }),
               view.window != nil, !view.isHiddenOrHasHiddenAncestor, window?.attachedSheet == nil,
               !isLoading, !operationInProgress, !drag.source.isLoading, !drag.source.operationInProgress,
-              !drag.entries.isEmpty, drag.directory.path != currentDirectory.path else { return false }
+              !drag.entries.isEmpty, forNavigation || drag.directory.path != destination.path else { return false }
         // No disk or network calls in the drag loop. The background operation
         // repeats these checks against resolved paths before touching any files.
         return drag.entries.allSatisfy { entry in
+            guard destination.path != entry.url.path else { return false }
             guard entry.isDirectory && !entry.isSymbolicLink else { return true }
             let path = entry.url.path
-            return currentDirectory.path != path && !currentDirectory.path.hasPrefix(path == "/" ? "/" : path + "/")
+            return !destination.path.hasPrefix(path == "/" ? "/" : path + "/")
         }
     }
-    @discardableResult func receiveFileDrag(_ drag: PaneFileDrag) -> Bool {
-        guard canReceiveFileDrag(drag) else { return false }
-        let source = drag.source, destination = currentDirectory, urls = drag.entries.map(\.url)
-        source.operationInProgress = true; source.status.stringValue = "Moving items…"; source.updateButtons()
-        runOperation(label: "Moving items…", work: { (try FileSystem.moveSelection(urls, into: destination), []) }) { [weak self] success in
-            source.operationInProgress = false
+    @discardableResult func receiveFileDrag(_ drag: PaneFileDrag, into directory: URL? = nil) -> Bool {
+        let destination = directory ?? currentDirectory
+        guard canReceiveFileDrag(drag, into: destination) else { return false }
+        let source = drag.source, origin = currentDirectory, urls = drag.entries.map(\.url)
+        if source !== self { source.operationInProgress = true; source.status.stringValue = "Moving items…"; source.updateButtons() }
+        runOperation(label: "Moving items…", work: {
+            let moved = try FileSystem.moveSelection(urls, into: destination)
+            return (destination == origin ? moved : [destination], [])
+        }) { [weak self] success in
             source.sidebar.invalidate(drag.directory)
-            if source.currentDirectory == drag.directory && !source.isLoading { source.navigate(drag.directory, refresh: true) }
-            source.updateButtons(); source.updateStatus()
+            source.sidebar.invalidate(destination)
+            if source !== self {
+                source.operationInProgress = false
+                if source.currentDirectory == drag.directory && !source.isLoading { source.navigate(drag.directory, refresh: true) }
+                source.updateButtons(); source.updateStatus()
+            }
             // A failed rollback can leave items here; always reconcile the listing.
-            if !success, let self, self.currentDirectory == destination, !self.isLoading { self.navigate(destination, refresh: true) }
+            if !success, let self, self.currentDirectory == origin, !self.isLoading { self.navigate(origin, refresh: true) }
         }
         return true
     }

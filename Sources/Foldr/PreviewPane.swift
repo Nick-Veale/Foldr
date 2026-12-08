@@ -56,6 +56,7 @@ final class PreviewPane: Surface {
     private var generation = 0
     private var currentEntry: FileEntry?
     private var ticket: ThumbnailPipeline.Ticket?
+    private var loadingSuspended = false
     var hasImagePreview: Bool { canvas.isThumbnail }
     var previewedURL: URL? { currentEntry?.url }
     var onOpen: (() -> Void)?
@@ -111,7 +112,7 @@ final class PreviewPane: Surface {
         return [768, 1536, 2560].first { CGFloat($0) >= pixels } ?? 2560
     }
     private func scheduleResolutionUpdate() {
-        guard !isHiddenOrHasHiddenAncestor, currentEntry?.isImage == true,
+        guard !loadingSuspended, !isHiddenOrHasHiddenAncestor, currentEntry?.isImage == true,
               desiredPixels > max(loadedPixelLimit, requestedPixels) else { return }
         resizeWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.refreshPreviewResolution() }
@@ -119,7 +120,7 @@ final class PreviewPane: Surface {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
     }
     func refreshPreviewResolution() {
-        guard !isHiddenOrHasHiddenAncestor, currentEntry?.isImage == true else { return }
+        guard !loadingSuspended, !isHiddenOrHasHiddenAncestor, currentEntry?.isImage == true else { return }
         let pixels = desiredPixels
         guard pixels > max(loadedPixelLimit, requestedPixels) else { return }
         loadPreview(pixels: pixels)
@@ -130,6 +131,13 @@ final class PreviewPane: Surface {
         canvas.needsDisplay = true
     }
     @objc private func openFile() { onOpen?() }
+    func suspendLoading(_ suspended: Bool) {
+        loadingSuspended = suspended
+        if suspended {
+            generation += 1; ticket?.cancel(); ticket = nil
+            resizeWork?.cancel(); resizeWork = nil; requestedPixels = 0
+        } else { refreshPreviewResolution() }
+    }
     func show(_ entries: [FileEntry], photoGroup: PhotoGroup? = nil) {
         generation += 1
         ticket?.cancel(); ticket = nil
@@ -159,6 +167,9 @@ final class PreviewPane: Surface {
         canvas.image = Retro.icon(Retro.iconKind(for: entry), size: 68)
         guard entry.isImage else { return }
         dimensions.stringValue = "Loading preview…"
+        if let thumbnail = ThumbnailPipeline.shared.cached(entry, pixels: 320) {
+            canvas.isThumbnail = true; canvas.image = thumbnail.image
+        }
         refreshPreviewResolution()
     }
     private func loadPreview(pixels: Int) {

@@ -17,8 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let screenshotPath = argument("--screenshot")
         let terminalFollowOnly = CommandLine.arguments.contains("--terminal-follow-smoke-test")
         let dragDropOnly = CommandLine.arguments.contains("--drag-drop-smoke-test")
+        let previewPerformanceOnly = CommandLine.arguments.contains("--preview-performance-test")
+        let thumbnailSmokeOnly = CommandLine.arguments.contains("--thumbnail-smoke-test")
         let workspaceSmokeOnly = CommandLine.arguments.contains("--workspace-smoke-test")
-        let smokeTest = CommandLine.arguments.contains("--smoke-test") || workspaceSmokeOnly || terminalFollowOnly || dragDropOnly
+        let smokeTest = CommandLine.arguments.contains("--smoke-test") || workspaceSmokeOnly || terminalFollowOnly || dragDropOnly || previewPerformanceOnly || thumbnailSmokeOnly
         let documentationRoot = argument("--demo-root").map { URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL }
         if documentationRoot != nil && (screenshotPath == nil || argument("--path") == nil) {
             fputs("--demo-root requires --screenshot and an explicit --path inside the demo folder.\n", stderr); exit(1)
@@ -39,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         // Do not synchronously stat a remembered network folder before showing the window.
-        let workspace = BrowserWindowController(startingAt: url, documentationRoot: documentationRoot); browser = workspace
+        let workspace = BrowserWindowController(startingAt: previewPerformanceOnly || thumbnailSmokeOnly ? URL(fileURLWithPath: "/", isDirectory: true) : url, documentationRoot: documentationRoot); browser = workspace
         let controller = workspace.activePane!
         workspace.suppressAlerts = screenshotPath != nil || smokeTest
         if documentationRoot != nil { controller.window?.level = .floating }
@@ -60,6 +62,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if smokeTest {
             Task {
                 do {
+                    if thumbnailSmokeOnly {
+                        if let path = argument("--orientation-file") {
+                            try await runCameraOrientationSmokeTest(URL(fileURLWithPath: path))
+                        }
+                        try await runThumbnailSmokeTest(browser: controller)
+                        workspace.shutdown(); NSApp.terminate(nil); return
+                    }
+                    if previewPerformanceOnly {
+                        try await runPreviewPerformanceTest(controller, directory: url, childName: argument("--performance-child") ?? "Riverton Trip")
+                        workspace.shutdown(); NSApp.terminate(nil); return
+                    }
                     if dragDropOnly {
                         try await runDragDropSmokeTest(workspace)
                         NSApp.terminate(nil); return
@@ -208,7 +221,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = main
     }
     @objc private func showAbout() {
-        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.2", .version: "14", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
+        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.7", .version: "19", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
     }
 }
 
@@ -229,7 +242,7 @@ func makeAppIcon() -> NSImage {
 }
 
 MainActor.assumeIsolated {
-    let app = NSApplication.shared
+    let app = NavigationApplication.shared
     let delegate = AppDelegate()
     app.delegate = delegate
     app.setActivationPolicy(.regular)

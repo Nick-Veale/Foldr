@@ -154,7 +154,7 @@ final class TitleStripe: Surface {
     }
 }
 
-final class RetroButton: NSButton {
+class RetroButton: NSButton {
     var glyph: PixelIcon?
     override var state: NSControl.StateValue { didSet { needsDisplay = true } }
     init(_ title: String, icon: PixelIcon? = nil, target: AnyObject?, action: Selector) {

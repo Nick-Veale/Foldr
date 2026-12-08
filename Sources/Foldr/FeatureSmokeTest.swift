@@ -58,6 +58,7 @@ func runFeatureSmokeTest(_ browser: BrowserPaneController) async throws {
         for i in 0..<4 { header[offset+i] = UInt8(truncatingIfNeeded: value >> (8 * (3-i))) }
     }
     try (header + jpegData).write(to: raf)
+    try await runThumbnailSmokeTest(browser: browser)
     // Hard links create a large folder cheaply without filling it with duplicate bytes.
     for index in 0..<1000 { try fm.linkItem(at: jpeg, to: root.appendingPathComponent(String(format: "Image-%04d.jpg", index))) }
     browser.navigate(root)

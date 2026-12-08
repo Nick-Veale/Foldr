@@ -62,7 +62,7 @@ final class ImageTile: NSCollectionViewItem, Themeable {
         preview.image = Retro.icon(Retro.iconKind(for: entry), size: 54); applyTheme()
     }
     func loadThumbnail() {
-        guard ticket == nil, let entry, entry.isImage else { return }
+        guard !hasThumbnail, ticket == nil, let entry, entry.isImage else { return }
         ticket = ThumbnailPipeline.shared.request(entry, pixels: 320) { [weak self] thumbnail in
             guard let self, self.entry?.url == entry.url, let thumbnail else { return }
             self.hasThumbnail = true; self.preview.image = thumbnail.image
@@ -89,8 +89,10 @@ final class ImageGrid: NSScrollView, NSCollectionViewDataSource, NSCollectionVie
     private var photoGroups: [URL: PhotoGroup] = [:]
     var onSelection: ((IndexSet) -> Void)?
     var onDragWriter: ((Int) -> NSPasteboardWriting?)?
+    var onDragBegan: ((NSDraggingSession) -> Void)?
     var onDragEnded: (() -> Void)?
     private var syncing = false
+    private var thumbnailsSuspended = false
     override init(frame: NSRect) {
         super.init(frame: frame)
         let layout = NSCollectionViewFlowLayout()
@@ -118,6 +120,7 @@ final class ImageGrid: NSScrollView, NSCollectionViewDataSource, NSCollectionVie
     func selectionChanged() { if !syncing { onSelection?(collection.selectionIndexes) } }
     func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { entries.count }
     func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath) -> NSPasteboardWriting? { onDragWriter?(indexPath.item) }
+    func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession, willBeginAt screenPoint: NSPoint, forItemsAt indexPaths: Set<IndexPath>) { onDragBegan?(session) }
     func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, dragOperation operation: NSDragOperation) { onDragEnded?() }
     func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
         let item = collectionView.makeItem(withIdentifier: .init("tile"), for: indexPath) as! ImageTile
@@ -125,13 +128,17 @@ final class ImageGrid: NSScrollView, NSCollectionViewDataSource, NSCollectionVie
         item.configure(entry, group: photoGroups[entry.url]); return item
     }
     func collectionView(_ collectionView: NSCollectionView, willDisplay item: NSCollectionViewItem, forRepresentedObjectAt indexPath: IndexPath) {
-        if !isHiddenOrHasHiddenAncestor { (item as? ImageTile)?.loadThumbnail() }
+        if !thumbnailsSuspended && !isHiddenOrHasHiddenAncestor { (item as? ImageTile)?.loadThumbnail() }
     }
     func collectionView(_ collectionView: NSCollectionView, didEndDisplaying item: NSCollectionViewItem, forRepresentedObjectAt indexPath: IndexPath) { (item as? ImageTile)?.cancelThumbnail() }
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) { selectionChanged() }
     func collectionView(_ collectionView: NSCollectionView, didDeselectItemsAt indexPaths: Set<IndexPath>) { selectionChanged() }
     func updateVisibility() {
-        for case let tile as ImageTile in collection.visibleItems() { if isHiddenOrHasHiddenAncestor { tile.cancelThumbnail() } else { tile.loadThumbnail() } }
+        for case let tile as ImageTile in collection.visibleItems() { if thumbnailsSuspended || isHiddenOrHasHiddenAncestor { tile.cancelThumbnail() } else { tile.loadThumbnail() } }
+    }
+    func suspendThumbnails(_ suspended: Bool) {
+        thumbnailsSuspended = suspended
+        updateVisibility()
     }
     func applyTheme() {
         backgroundColor = Retro.paper; collection.backgroundColors = [Retro.paper]

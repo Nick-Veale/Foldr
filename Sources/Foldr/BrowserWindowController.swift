@@ -17,6 +17,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
     private(set) var activeTab: WorkspaceTab!
     var activePane: BrowserPaneController! { activeTab?.activePane }
     var allPanes: [BrowserPaneController] { tabs.flatMap(\.panes) }
+    lazy var dragNavigation = DragNavigationController(workspace: self)
     var suppressAlerts = false { didSet { allPanes.forEach { $0.suppressAlerts = suppressAlerts } } }
     private let tabContainer = Surface(role: .paper)
     private let tabStack = NSStackView()
@@ -32,8 +33,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
         window.backgroundColor = Retro.paper; window.isReleasedWhenClosed = false
         super.init(window: window); window.delegate = self
         buildInterface()
-        window.onBack = { [weak self] in self?.activePane.goBack() }
-        window.onForward = { [weak self] in self?.activePane.goForward() }
+        window.onBack = { [weak self] in self?.navigate(.back) }
+        window.onForward = { [weak self] in self?.navigate(.forward) }
         window.onNewTab = { [weak self] in self?.newTab() }
         window.onNewPane = { [weak self] in self?.newPane() }
         window.onMouseFocus = { [weak self] point in self?.activatePane(at: point) }
@@ -63,13 +64,19 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
         let tools = NSStackView(); tools.orientation = .horizontal; tools.spacing = 7
         toolbar.addSubview(tools); tools.translatesAutoresizingMaskIntoConstraints = false
         func button(_ key: String, _ title: String, _ icon: PixelIcon, _ action: Selector, _ tip: String) {
-            let b = RetroButton(title, icon: icon, target: nil, action: action); b.toolTip = tip; b.setAccessibilityLabel(tip)
+            let b: RetroButton
+            if ["back", "forward", "up"].contains(key) {
+                let navigation = NavigationDropButton(title, icon: icon, target: nil, action: action)
+                navigation.enableDragNavigation(workspace: self, direction: key == "forward" ? .forward : .back)
+                b = navigation
+            } else { b = RetroButton(title, icon: icon, target: nil, action: action) }
+            b.toolTip = tip; b.setAccessibilityLabel(tip)
             if ["terminal", "inspector", "theme"].contains(key) { b.setButtonType(.pushOnPushOff) }
             tools.addArrangedSubview(b); buttons[key] = b
         }
-        button("back", "", .back, #selector(BrowserPaneController.goBack), "Back to parent folder (⌘[)")
-        button("forward", "", .forward, #selector(BrowserPaneController.goForward), "Forward into the folder you backed out of (⌘])")
-        button("up", "", .up, #selector(BrowserPaneController.goUp), "Enclosing folder (⌘↑)")
+        button("back", "", .back, #selector(BrowserPaneController.goBack), "Back to parent folder (⌘[); hold a dragged item here to go back")
+        button("forward", "", .forward, #selector(BrowserPaneController.goForward), "Forward (⌘]); hold a dragged item here to go forward")
+        button("up", "", .up, #selector(BrowserPaneController.goUp), "Enclosing folder (⌘↑); hold a dragged item here to go up")
         let sep = Retro.divider(); tools.addArrangedSubview(sep); sep.widthAnchor.constraint(equalToConstant: 1).isActive = true; sep.heightAnchor.constraint(equalToConstant: 22).isActive = true
         button("new", "New folder", .newFolder, #selector(BrowserPaneController.newFolder), "New folder (⇧⌘N)")
         button("copy", "Copy", .copy, #selector(BrowserPaneController.copy(_:)), "Copy (⌘C)")
@@ -210,7 +217,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
         return alert.runModal() == .alertSecondButtonReturn
     }
     func confirmTerminalClose() -> Bool { confirmClose(allPanes) }
-    func shutdown() { allPanes.forEach { $0.dispose() } }
+    func shutdown() { dragNavigation.end(); allPanes.forEach { $0.dispose() } }
     func windowShouldClose(_ sender: NSWindow) -> Bool { guard confirmTerminalClose() else { return false }; shutdown(); return true }
     @objc func copy(_ sender: Any?) { activePane.copy(sender) }
     @objc func paste(_ sender: Any?) { activePane.paste(sender) }

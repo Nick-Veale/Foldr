@@ -39,7 +39,11 @@ Press **⌘T** to open a new tab in the current folder. Press **⌃L** to add a 
 
 Each pane keeps its own path, selection, filter, view mode, navigation history, and terminal session. Click a pane to direct the toolbar, sidebar, and inspector to it. Drag the divider between panes to adjust their widths; extra panes scroll horizontally when the window gets crowded.
 
-**Drag files from one pane to another to move them.** Select one or several files in List, Tiles, or Photos, then drop them into another pane’s file area. The destination highlights and the files move into the folder shown in its path bar. Both panes refresh automatically. Existing files are never replaced; in Photos view, only the displayed HIF/JPG moves, leaving RAW companions in place.
+**Drag files onto folders to move them.** Select one or several items in List, Tiles, or Photos, then drop them onto a folder in the same pane or another pane. The folder highlights as you hover. Dropping on empty space in another pane moves them into the folder shown in its path bar. The affected panes refresh automatically. Existing files are never replaced; in Photos view, only the displayed HIF/JPG moves, leaving RAW companions in place.
+
+**Keep dragging through nested folders.** Pause over a folder for just under a second to open it, then move onto the next folder and pause again. The whole selection stays attached until you drop it at the destination.
+
+Need to move something up a folder? Keep dragging and press your mouse’s **Back** button, or pause over the toolbar’s **Back/Up** button. **Forward** works too. Navigation keeps hold of the original files; drop them when you reach the destination.
 
 ![Cream theme with two tabs, side-by-side file panes, and a resizable terminal drawer.](docs/images/cream-workspace.png)
 
@@ -140,13 +144,13 @@ open build/Foldr.app --args --path ~/Downloads
 
 ## Built to stay responsive
 
-Foldr uses Swift and AppKit, with native table rows and collection views that reuse visible items. Directory reads, sorting, grouping, and bulk file operations run away from the interface thread. Thumbnails load only for visible tiles, with a shared 64 MiB cache and at most three decoding workers. Larger inspector previews load after resizing settles.
+Foldr uses Swift and AppKit, with native table rows and collection views that reuse visible items. Directory reads, sorting, grouping, and bulk file operations run away from the interface thread. Thumbnails load only for visible tiles. Leaving a folder cancels its queued previews immediately, and network-folder monitoring runs in the background. Two tile workers and a separate inspector worker keep preview work bounded, including Quick Look fallback. JPEG/RAW embedded previews are used where available. HIF/HEIF previews are generated at the required size to preserve camera orientation; larger inspector previews load after resizing settles. A shared 64 MiB memory cache and a 256 MiB local disk cache make repeat visits faster, including after relaunching Foldr.
 
 The folder tree reads branches as you expand them. Shells start only when you open a terminal, and folder following is driven by shell events. Tabs retain their views when you switch. CRT texture is static, with no animation loop or per-frame processing. There is no web runtime, analytics, or recursive disk index.
 
 ## Current scope
 
-Foldr is a standalone file browser. It does not replace Finder's desktop or system file dialogs. It currently has one window with tabs and panes. Drag-and-drop moves files between panes in the current tab. Dragging to/from other apps, tab restoration across launches, file-operation undo, and operation cancellation are not implemented yet. Camera preview support depends on macOS codecs and installed preview extensions. Automatic terminal folder following currently supports zsh; other shells use manual synchronization.
+Foldr is a standalone file browser. It does not replace Finder's desktop or system file dialogs. It currently has one window with tabs and panes. Drag-and-drop moves items into folders within a pane or between panes in the current tab. Dragging to/from other apps, tab restoration across launches, file-operation undo, and operation cancellation are not implemented yet. Camera preview support depends on macOS codecs and installed preview extensions. Automatic terminal folder following currently supports zsh; other shells use manual synchronization.
 
 ## Development
 

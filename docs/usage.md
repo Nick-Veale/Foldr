@@ -16,13 +16,19 @@ Each pane has independent navigation history, selection, filtering, view mode, a
 
 Use **⇧⌘[ / ⇧⌘]** to switch tabs. **⌘W** closes the current tab; **⌃⇧W** closes the current pane. The × buttons offer the same actions. Closing the last tab closes the window; **⇧⌘W** closes the entire window. Closing a pane or tab ends its terminal sessions and asks before interrupting a foreground command. A file operation must finish before its pane can close. Tabs and panes are not restored after quitting.
 
-## Moving files between panes
+## Moving files with drag and drop
 
-Open two panes with **⌃L**, then navigate each to the folder you need. Select files or folders in one pane and drag them into the other pane’s file area. **⌘-click** adds individual items to the selection; **⇧-click** selects a range. The destination pane highlights and names the folder that will receive the files.
+Select files or folders and drag them onto a folder row or tile to move them inside it. This works within a single pane and between panes; **⌃L** opens another pane. **⌘-click** adds individual items to the selection; **⇧-click** selects a range. The destination folder highlights, and a banner names the folder that will receive the items.
 
-Dropping anywhere in that file area—including over a folder row or tile—moves the selection into the directory shown in the destination’s path bar. Open a subfolder first if you want to move files into it. List, Tiles, Photos, and empty folders all support drops. In Photos view, only the displayed HIF/JPG file moves; its RAW companions stay behind. Use List or Tiles to select both files when you want to move the pair.
+Drop onto a folder to move items inside without opening it; the parent view stays open and selects the destination folder afterward. Drop on empty space in another pane to move into the directory shown in its path bar. Dropping onto a regular file also uses the pane’s directory. A folder cannot be moved into itself or one of its descendants. List, Tiles, Photos, and empty folders all support drops. In Photos view, only the displayed HIF/JPG file moves; its RAW companions stay behind. Use List or Tiles to select both files when you want to move the pair.
 
-Moves run in the background and both panes refresh afterward. Same-folder drops are ignored. Existing names are never overwritten: a collision stops the move. If an error occurs after some files have moved, Foldr tries to return those files and reports their remaining locations if recovery is blocked. Dragging currently works between panes within the current tab; drops into the terminal, sidebar, and other apps are not supported.
+To move a selection several folders deep, keep holding the drag and pause over a folder row or tile for about **0.85 seconds**. The banner says **Hold to open**, and the folder opens while you keep holding all the dragged items. Move onto the next folder and pause again to continue descending. After each opening, a fresh pointer movement starts the next hover, so a stationary cursor does not send you through several folders accidentally. Moving away, navigating Back, or ending the drag cancels the pending opening. Files only move when you release them at the final destination; dropping before the pause still moves directly into the highlighted folder.
+
+To move an image or other item into its parent folder, start dragging and press your mouse’s **Back** button while keeping the left button held. **Forward** retraces the folders you backed out of. The same navigation works with Logitech Options+ gestures and **⌘[ / ⌘]** shortcuts. Navigation follows the pane you are dragging over.
+
+You can also hold the drag over **Back**, **Up**, or **Forward** in the toolbar for about two-thirds of a second. Each hover advances one folder; move off the button and back onto it to advance again. Moving away before the delay cancels the hover. Releasing over a navigation button cancels the drop without moving files. Drop into the file area or onto a folder once you reach the destination.
+
+Moves run in the background and both panes refresh afterward. Same-folder drops are ignored. Existing names are never overwritten: a collision stops the move. If an error occurs after some files have moved, Foldr tries to return those files and reports their remaining locations if recovery is blocked. Dragging currently works within a pane and between panes in the current tab; drops into the terminal, sidebar, and other apps are not supported.
 
 ## Network servers
 
@@ -38,7 +44,7 @@ macOS may request Local Network permission for discovery. If discovery is unavai
 
 ## Browsing and photos
 
-Click **Tiles** above the file list, or press **⌘2**, for an image grid. **⌘1** returns to the list. All three views support multi-selection, the same file actions, and Space for Quick Look. The selected view is remembered. Only visible tiles request thumbnails; requests are canceled as tiles leave view. Grid and inspector share a 64 MiB cache and at most three ImageIO decoding workers.
+Click **Tiles** above the file list, or press **⌘2**, for an image grid. **⌘1** returns to the list. All three views support multi-selection, the same file actions, and Space for Quick Look. The selected view is remembered. Only visible tiles request thumbnails; requests are canceled as tiles leave view. Leaving a folder also cancels its queued previews. Tiles use two background workers, with a separate worker for the inspector. Both share a 64 MiB memory cache and a 256 MiB local disk cache, so revisiting a server folder can reuse previews without reading the original photos again. First visits still depend on the server and network speed. Changed files get fresh previews automatically. The disposable disk cache lives in `~/Library/Caches/app.foldr.mac/Thumbnails-v2`; you can remove that folder while Foldr is closed to clear it.
 
 Click **Photos** or press **⌘3** for one rendered photo per filename. HIF is preferred over HEIF/HEIC, then JPG/JPEG. Matching uses the filename stem within the same folder, with case-insensitive extensions. RAW-only files and unrelated formats are hidden; folders remain navigable. Tiles show **+ RAF** when a companion exists. Arrow keys, Inspector, Quick Look, copy, rename, move, and Trash use only the displayed file. Right-click **Show RAW companion in List** to reveal the companion. Grouping uses cached directory metadata off the main thread and decodes only visible preview files.
 
