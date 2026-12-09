@@ -3,6 +3,7 @@ import AppKit
 final class NavigationWindow: NSWindow {
     var onNewTab: (() -> Void)?
     var onNewPane: (() -> Void)?
+    var onSelectTab: ((Int) -> Void)?
     var onMouseFocus: ((NSPoint) -> Void)?
     var onResponderFocus: ((NSView) -> Void)?
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
@@ -13,6 +14,10 @@ final class NavigationWindow: NSWindow {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .control, .shift, .option])
         if attachedSheet == nil {
+            if modifiers == .command, let key = event.charactersIgnoringModifiers,
+               key.count == 1, let number = Int(key), (1...9).contains(number) {
+                onSelectTab?(number); return true
+            }
             if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "t" { onNewTab?(); return true }
             if modifiers == .control, event.keyCode == 37 { onNewPane?(); return true }
         }

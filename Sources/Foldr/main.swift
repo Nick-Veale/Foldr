@@ -206,9 +206,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item(edit, "Copy Full Path", #selector(browser.copyPath), "c", [.command, .shift], target: browser)
         edit.addItem(.separator()); item(edit, "Select All", #selector(browser.selectAll(_:)), "a")
         let view = submenu("View")
-        item(view, "List", #selector(browser.showList), "1", target: browser)
-        item(view, "Image Tiles", #selector(browser.showTiles), "2", target: browser)
-        item(view, "Photos (Group RAW Companions)", #selector(browser.showPhotos), "3", target: browser)
+        item(view, "List", #selector(browser.showList), "1", [.command, .option], target: browser)
+        item(view, "Image Tiles", #selector(browser.showTiles), "2", [.command, .option], target: browser)
+        item(view, "Photos (Group RAW Companions)", #selector(browser.showPhotos), "3", [.command, .option], target: browser)
         item(view, "Show Terminal", #selector(browser.toggleTerminal), "`", .control, target: browser)
         view.addItem(.separator())
         item(view, "Show Hidden Files", #selector(browser.toggleHidden), ".", [.command, .shift], target: browser)
@@ -228,6 +228,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.addItem(.separator())
         item(window, "Next Tab", #selector(workspace.nextTab), "]", [.command, .shift], target: workspace)
         item(window, "Previous Tab", #selector(workspace.previousTab), "[", [.command, .shift], target: workspace)
+        let tabItem = NSMenuItem(title: "Go to Tab", action: nil, keyEquivalent: "")
+        let tabMenu = NSMenu(title: "Go to Tab"); tabItem.submenu = tabMenu; window.addItem(tabItem)
+        for number in 1...9 {
+            item(tabMenu, "Tab \(number)", #selector(workspace.selectNumberedTab(_:)), String(number), target: workspace)
+            tabMenu.items.last?.tag = number
+        }
         NSApp.windowsMenu = window
         NSApp.mainMenu = main
     }
@@ -235,7 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let browser { DefaultFileBrowser.show(in: browser) }
     }
     @objc private func showAbout() {
-        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.10", .version: "22", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
+        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.11", .version: "23", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
     }
 }
 

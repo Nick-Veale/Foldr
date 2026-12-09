@@ -71,10 +71,21 @@ func runWorkspaceSmokeTest(_ workspace: BrowserWindowController) async throws {
     try check(first.terminalPane.hasForegroundJob && terminal.process.shellPid == pid, "Hidden tab keeps running shell alive")
     try check(workspace.buttons["terminal"]?.state == .off, "Terminal button follows active pane visibility")
     var reloads = 0; first.onListingReady = { reloads += 1 }
-    workspace.selectTab(firstTab)
+    try shortcut("1", code: 18, modifiers: .command)
     try check(workspace.activePane === first && first.selectedEntries == selected && reloads == 0, "Switching tabs restores focus and selection without reloading")
     terminal.send(txt: "\u{3}")
     try await until("workspace interrupt") { !first.terminalPane.hasForegroundJob }
+    first.terminalPane.focus()
+    try shortcut("2", code: 19, modifiers: .command)
+    try check(workspace.activeTab === secondTab && terminal.process.shellPid == pid,
+        "Command-2 switches from the terminal without restarting its shell")
+    _ = window.makeFirstResponder(third.pathField)
+    let pathText = third.pathField.stringValue
+    try shortcut("1", code: 18, modifiers: .command)
+    try check(workspace.activeTab === firstTab && third.pathField.stringValue == pathText,
+        "Command-1 switches from a path field without typing into it")
+    try shortcut("9", code: 25, modifiers: .command)
+    try check(workspace.activeTab === firstTab && first.viewMode == .list, "A missing numbered tab is a no-op, not a view change")
     second.goForward()
     try await until("independent forward history") { !second.isLoading && second.currentDirectory.path == child.path }
     try check(first.currentDirectory.path == root.path, "Forward history belongs to its pane")
@@ -101,6 +112,55 @@ func runWorkspaceSmokeTest(_ workspace: BrowserWindowController) async throws {
     workspace.closePane(first)
     try check(first.terminalPane.terminal == nil && workspace.activePane === second && firstTab.panes.count == 1, "Closing pane shuts down its shell and focuses its neighbour")
     first.onListingReady = nil
+
+    // Exercise every position, including a ninth tab that is not the last tab.
+    for _ in 0..<9 { workspace.newTab() }
+    try await until("numbered tab fixtures") { workspace.tabs.allSatisfy { !$0.activePane.isLoading } }
+    let numberCodes: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+    for number in 1...9 {
+        try shortcut(String(number), code: numberCodes[number - 1], modifiers: .command)
+        try check(workspace.activeTab === workspace.tabs[number - 1], "Command-\(number) selects tab \(number)")
+    }
+    try check(workspace.activeTab !== workspace.tabs.last, "Command-9 selects the ninth tab even with ten tabs")
+    _ = window.makeFirstResponder(workspace.activePane.pathField)
+    let responder = window.firstResponder
+    try shortcut("9", code: 25, modifiers: .command)
+    try check(window.firstResponder === responder, "Selecting the current tab preserves input focus")
+    let formerFourth = workspace.tabs[3]
+    workspace.closeTab(workspace.tabs[2])
+    try shortcut("3", code: 20, modifiers: .command)
+    try check(workspace.activeTab === formerFourth, "Numbered shortcuts follow positions after closing a tab")
+
+    guard let tabMenu = NSApp.windowsMenu?.items.first(where: { $0.title == "Go to Tab" })?.submenu else {
+        throw SmokeFailure.failed("Missing numbered tab menu")
+    }
+    tabMenu.update()
+    try check(tabMenu.items.count == 9 && tabMenu.items[2].state == .on, "Tab menu exposes numbered shortcuts and current selection")
+    func menuShortcut(_ key: String, code: UInt16, modifiers: NSEvent.ModifierFlags) throws {
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
+            timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: key,
+            charactersIgnoringModifiers: key, isARepeat: false, keyCode: code)!
+        try check(NSApp.mainMenu!.performKeyEquivalent(with: event), "Menu shortcut \(key) is handled")
+    }
+    try menuShortcut("2", code: 19, modifiers: .command)
+    try check(workspace.activeTab === workspace.tabs[1], "Main menu dispatch also selects the numbered tab")
+    let viewTab = workspace.activeTab!
+    for (key, mode) in [("2", FileViewMode.tiles), ("3", .photos), ("1", .list)] {
+        try menuShortcut(key, code: numberCodes[Int(key)! - 1], modifiers: [.command, .option])
+        try check(workspace.activeTab === viewTab && workspace.activePane.viewMode == mode,
+            "Option-Command-\(key) changes the view without selecting a tab")
+    }
+    let alert = NSAlert(); alert.messageText = "Numbered tab test"; alert.addButton(withTitle: "Done")
+    alert.beginSheetModal(for: window) { _ in }
+    workspace.selectTab(number: 1)
+    try check(workspace.activeTab === viewTab && !workspace.validateMenuItem(tabMenu.items[0]),
+        "Numbered tab actions are disabled while a sheet is open")
+    window.endSheet(alert.window)
+    try await until("numbered tab sheet closes") { window.attachedSheet == nil }
+    workspace.selectTab(firstTab)
+    for tab in workspace.tabs where tab !== firstTab { workspace.closeTab(tab) }
+    tabMenu.update()
+    try check(!tabMenu.items[8].isEnabled, "Missing numbered tabs are disabled in the menu")
 
     let domain = "FoldrTerminalTest-\(UUID().uuidString)"
     let preferences = UserDefaults(suiteName: domain)!

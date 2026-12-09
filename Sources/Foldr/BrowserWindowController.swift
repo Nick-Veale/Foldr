@@ -37,6 +37,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
         window.onForward = { [weak self] in self?.navigate(.forward) }
         window.onNewTab = { [weak self] in self?.newTab() }
         window.onNewPane = { [weak self] in self?.newPane() }
+        window.onSelectTab = { [weak self] number in self?.selectTab(number: number) }
         window.onMouseFocus = { [weak self] point in self?.activatePane(at: point) }
         window.onResponderFocus = { [weak self] view in self?.activatePane(containing: view) }
         appearancePopover.contentViewController = appearanceController
@@ -227,6 +228,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
         tabs.remove(at: index)
         if activeTab === tab { selectTab(tabs[min(index, tabs.count - 1)]) } else { activePane.focusFiles() }
     }
+    func selectTab(number: Int) {
+        guard window?.attachedSheet == nil, (1...9).contains(number), tabs.indices.contains(number - 1) else { return }
+        let tab = tabs[number - 1]
+        guard tab !== activeTab else { return }
+        selectTab(tab)
+    }
+    @objc func selectNumberedTab(_ sender: NSMenuItem) { selectTab(number: sender.tag) }
     @objc func nextTab() { cycleTab(1) }
     @objc func previousTab() { cycleTab(-1) }
     private func cycleTab(_ offset: Int) {
@@ -248,6 +256,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
     @objc func paste(_ sender: Any?) { activePane.paste(sender) }
     override func selectAll(_ sender: Any?) { activePane.selectAll(sender) }
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(selectNumberedTab(_:)) {
+            let index = item.tag - 1
+            guard (1...9).contains(item.tag), tabs.indices.contains(index) else {
+                item.title = "Tab \(item.tag)"; item.state = .off; return false
+            }
+            let tab = tabs[index], directory = tab.activePane.currentDirectory
+            item.title = "Tab \(item.tag): \(directory.path == "/" ? "Macintosh HD" : directory.lastPathComponent)"
+            item.state = tab === activeTab ? .on : .off
+            return window?.attachedSheet == nil
+        }
         if item.action == #selector(nextTab) || item.action == #selector(previousTab) { return tabs.count > 1 }
         if item.action == #selector(copy(_:)) || item.action == #selector(paste(_:)) { return activePane.validateMenuItem(item) }
         return window?.attachedSheet == nil

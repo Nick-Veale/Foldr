@@ -48,7 +48,7 @@ Need to move something up a folder? Keep dragging and press your mouse’s **Bac
 
 ![Cream theme with two tabs, side-by-side file panes, and a resizable terminal drawer.](docs/images/cream-workspace.png)
 
-Switching tabs preserves the views without reloading their folders. **⇧⌘[ / ⇧⌘]** switches tabs, **⌘W** closes the current tab, and **⌃⇧W** closes the current pane. Tabs and panes are kept for the current session; they are not restored after quitting.
+Switching tabs preserves the views without reloading their folders. **⌘1–⌘9** selects tabs by their position from left to right; a number without an open tab does nothing. **⇧⌘[ / ⇧⌘]** switches tabs, **⌘W** closes the current tab, and **⌃⇧W** closes the current pane. Tabs and panes are kept for the current session; they are not restored after quitting.
 
 ## A familiar place for your files
 
@@ -66,9 +66,9 @@ Foldr puts the full folder path at the top and keeps everyday file operations cl
 
 | View | Best for | Shortcut |
 | --- | --- | --- |
-| **List** | Names, sizes, dates, and quick file operations | ⌘1 |
-| **Tiles** | Scanning a folder visually with image thumbnails | ⌘2 |
-| **Photos** | Browsing HIF/JPG images without stepping through their RAF companions | ⌘3 |
+| **List** | Names, sizes, dates, and quick file operations | ⌥⌘1 |
+| **Tiles** | Scanning a folder visually with image thumbnails | ⌥⌘2 |
+| **Photos** | Browsing HIF/JPG images without stepping through their RAF companions | ⌥⌘3 |
 
 ### One shot, one preview
 
@@ -137,7 +137,8 @@ The desktop, system Open/Save dialogs, and apps that explicitly request Finder r
 | New tab / new pane | ⌘T / ⌃L |
 | Close tab / pane / window | ⌘W / ⌃⇧W / ⇧⌘W |
 | Previous / next tab | ⇧⌘[ / ⇧⌘] |
-| List / Tiles / Photos | ⌘1 / ⌘2 / ⌘3 |
+| Select tab 1–9 | ⌘1–⌘9 |
+| List / Tiles / Photos | ⌥⌘1 / ⌥⌘2 / ⌥⌘3 |
 | Edit the full path | ⌘L |
 | Back to parent / forward into previous folder | ⌘[ / ⌘] |
 | Filter the current folder | ⌘F |

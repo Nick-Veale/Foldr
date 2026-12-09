@@ -28,7 +28,7 @@ The **CRT intensity** slider runs from Off to 100%, adjusting scanlines, a phosp
 
 Each pane has independent navigation history, selection, filtering, view mode, and terminal session. Switching tabs preserves their views and does not reload the folder. Folder watchers still pick up filesystem changes. Drag the divider between panes to resize their widths. Extra panes remain at least 320 points wide and can be reached by scrolling horizontally.
 
-Use **⇧⌘[ / ⇧⌘]** to switch tabs. **⌘W** closes the current tab; **⌃⇧W** closes the current pane. The × buttons offer the same actions. Closing the last tab closes the window; **⇧⌘W** closes the entire window. Closing a pane or tab ends its terminal sessions and asks before interrupting a foreground command. A file operation must finish before its pane can close. Tabs and panes are not restored after quitting.
+Use **⌘1–⌘9** to select tabs by their current position from left to right, or **⇧⌘[ / ⇧⌘]** to cycle through all tabs. A number without an open tab does nothing. These shortcuts also work from the path field and terminal, and appear under **Window → Go to Tab**. **⌥⌘1 / ⌥⌘2 / ⌥⌘3** select List, Tiles, and Photos. **⌘W** closes the current tab; **⌃⇧W** closes the current pane. The × buttons offer the same actions. Closing the last tab closes the window; **⇧⌘W** closes the entire window. Closing a pane or tab ends its terminal sessions and asks before interrupting a foreground command. A file operation must finish before its pane can close. Tabs and panes are not restored after quitting.
 
 ## Moving files with drag and drop
 
@@ -58,9 +58,9 @@ macOS may request Local Network permission for discovery. If discovery is unavai
 
 ## Browsing and photos
 
-Click **Tiles** above the file list, or press **⌘2**, for an image grid. **⌘1** returns to the list. All three views support multi-selection, the same file actions, and Space for Quick Look. The selected view is remembered. Only visible tiles request thumbnails; requests are canceled as tiles leave view. Leaving a folder also cancels its queued previews. Tiles use two background workers, with a separate worker for the inspector. Both share a 64 MiB memory cache and a 256 MiB local disk cache, so revisiting a server folder can reuse previews without reading the original photos again. First visits still depend on the server and network speed. Changed files get fresh previews automatically. The disposable disk cache lives in `~/Library/Caches/app.foldr.mac/Thumbnails-v2`; you can remove that folder while Foldr is closed to clear it.
+Click **Tiles** above the file list, or press **⌥⌘2**, for an image grid. **⌥⌘1** returns to the list. All three views support multi-selection, the same file actions, and Space for Quick Look. The selected view is remembered. Only visible tiles request thumbnails; requests are canceled as tiles leave view. Leaving a folder also cancels its queued previews. Tiles use two background workers, with a separate worker for the inspector. Both share a 64 MiB memory cache and a 256 MiB local disk cache, so revisiting a server folder can reuse previews without reading the original photos again. First visits still depend on the server and network speed. Changed files get fresh previews automatically. The disposable disk cache lives in `~/Library/Caches/app.foldr.mac/Thumbnails-v2`; you can remove that folder while Foldr is closed to clear it.
 
-Click **Photos** or press **⌘3** for one rendered photo per filename. HIF is preferred over HEIF/HEIC, then JPG/JPEG. Matching uses the filename stem within the same folder, with case-insensitive extensions. RAW-only files and unrelated formats are hidden; folders remain navigable. Tiles show **+ RAF** when a companion exists. Arrow keys, Inspector, Quick Look, copy, rename, move, and Trash use only the displayed file. Right-click **Show RAW companion in List** to reveal the companion. Grouping uses cached directory metadata off the main thread and decodes only visible preview files.
+Click **Photos** or press **⌥⌘3** for one rendered photo per filename. HIF is preferred over HEIF/HEIC, then JPG/JPEG. Matching uses the filename stem within the same folder, with case-insensitive extensions. RAW-only files and unrelated formats are hidden; folders remain navigable. Tiles show **+ RAF** when a companion exists. Arrow keys, Inspector, Quick Look, copy, rename, move, and Trash use only the displayed file. Right-click **Show RAW companion in List** to reveal the companion. Grouping uses cached directory metadata off the main thread and decodes only visible preview files.
 
 **Remove all RAWs…** in Photos (also in the File menu) opens a copy-only dialog. The preview command lists matching files; the removal command permanently deletes regular `.raf` files, case-insensitively, recursively beneath the displayed folder—including hidden subfolders and unmatched RAWs. It keeps HIF/JPG files, skips symbolic links and linked subfolders, quotes the folder path, and stops if that folder cannot be entered. It does not use Trash. Foldr never runs either command: copy and run the preview in a terminal before choosing to run the removal command.
 
@@ -89,6 +89,7 @@ A manual `cd` stays in effect until you navigate in the browser again; **Sync fo
 | New tab / new pane | ⌘T / ⌃L |
 | Close tab / pane / window | ⌘W / ⌃⇧W / ⇧⌘W |
 | Previous / next tab | ⇧⌘[ / ⇧⌘] |
+| Select tab 1–9 | ⌘1–⌘9 |
 | Edit full path | ⌘L |
 | Back / forward | ⌘[ / ⌘] |
 | Back / forward with mouse | Side buttons 4 / 5 (AppKit numbers 3 / 4) |
@@ -99,7 +100,7 @@ A manual `cd` stays in effect until you navigate in the browser again; **Sync fo
 | Rename | Return |
 | New folder | ⇧⌘N |
 | New folder with selection | ⇧⌘G |
-| List / image tiles / grouped Photos | ⌘1 / ⌘2 / ⌘3 |
+| List / image tiles / grouped Photos | ⌥⌘1 / ⌥⌘2 / ⌥⌘3 |
 | Terminal drawer | Control + backtick |
 | Copy / paste | ⌘C / ⌘V |
 | Move copied files here | ⌥⌘V |
