@@ -1,5 +1,6 @@
 import AppKit
 import Quartz
+import FoldrCore
 
 @MainActor
 final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPopoverDelegate, NSMenuItemValidation {
@@ -25,8 +26,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
     private let searchHost = NSView()
     private var tabButtons: [UUID: WorkspaceTabButton] = [:]
 
-    init(startingAt url: URL, documentationRoot: URL? = nil) {
-        self.documentationRoot = documentationRoot; sidebar = Sidebar(documentationRoot: documentationRoot)
+    init(startingAt url: URL, documentationRoot: URL? = nil, placesStore: PlacesStore? = nil) {
+        self.documentationRoot = documentationRoot; sidebar = Sidebar(documentationRoot: documentationRoot, placesStore: placesStore)
         let window = NavigationWindow(contentRect: NSRect(x: 0, y: 0, width: 1240, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = "Foldr"; window.titleVisibility = .hidden; window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = false; window.minSize = NSSize(width: 1060, height: 640)

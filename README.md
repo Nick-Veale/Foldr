@@ -59,6 +59,7 @@ Foldr puts the full folder path at the top and keeps everyday file operations cl
 - **Find what you need.** Filter the current folder, sort the list by name, kind, size, or date, and toggle hidden files. Folder listings refresh as items are added, removed, or renamed.
 - **Room for previews.** Drag the inspector’s left divider to enlarge images, or press Space for macOS Quick Look. Inspector width is remembered, and double-clicking the divider resets it. HIF/HEIF and RAF embedded previews are supported.
 - **Your files, wherever they live.** Browse external drives and mounted network shares, or press **⌘K** to connect to an SMB, AFP, or NFS server. Mounted shares appear in the sidebar; nearby SMB/AFP servers can be discovered in the connection dialog.
+- **Your own Places.** Click **+** beside Places to pin folders, choose **Go → Add Current Folder to Places**, or right-click selected folders and choose **Add to Places**. Right-click any Place to choose from 16 retro icons or remove its shortcut, including the defaults. Your folders and icon choices are remembered across launches.
 
 ![Foldr in Cream: a full path bar, folder tree, file list, and resizable image inspector showing an original landscape illustration.](docs/images/cream-list.png)
 

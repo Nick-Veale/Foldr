@@ -24,7 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let thumbnailSmokeOnly = CommandLine.arguments.contains("--thumbnail-smoke-test")
         let workspaceSmokeOnly = CommandLine.arguments.contains("--workspace-smoke-test")
         let fileBrowserSmokeOnly = CommandLine.arguments.contains("--file-browser-smoke-test")
-        let smokeTest = CommandLine.arguments.contains("--smoke-test") || workspaceSmokeOnly || terminalFollowOnly || dragDropOnly || previewPerformanceOnly || thumbnailSmokeOnly || fileBrowserSmokeOnly
+        let placesSmokeOnly = CommandLine.arguments.contains("--places-smoke-test")
+        let smokeTest = CommandLine.arguments.contains("--smoke-test") || workspaceSmokeOnly || terminalFollowOnly || dragDropOnly || previewPerformanceOnly || thumbnailSmokeOnly || fileBrowserSmokeOnly || placesSmokeOnly
         let documentationRoot = argument("--demo-root").map { URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL }
         if documentationRoot != nil && (screenshotPath == nil || argument("--path") == nil) {
             fputs("--demo-root requires --screenshot and an explicit --path inside the demo folder.\n", stderr); exit(1)
@@ -45,7 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         // Do not synchronously stat a remembered network folder before showing the window.
-        let workspace = BrowserWindowController(startingAt: previewPerformanceOnly || thumbnailSmokeOnly ? URL(fileURLWithPath: "/", isDirectory: true) : url, documentationRoot: documentationRoot); browser = workspace
+        let workspace = BrowserWindowController(startingAt: previewPerformanceOnly || thumbnailSmokeOnly ? URL(fileURLWithPath: "/", isDirectory: true) : url, documentationRoot: documentationRoot, placesStore: smokeTest ? PlacesStore(preferences: nil) : nil); browser = workspace
         let controller = workspace.activePane!
         workspace.suppressAlerts = screenshotPath != nil || smokeTest
         if documentationRoot != nil { controller.window?.level = .floating }
@@ -67,6 +68,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if smokeTest {
             Task {
                 do {
+                    if placesSmokeOnly {
+                        try await runPlacesSmokeTest(workspace)
+                        workspace.shutdown(); NSApp.terminate(nil); return
+                    }
                     if fileBrowserSmokeOnly {
                         try await runFileBrowserIntegrationSmokeTest(workspace, integration: fileBrowserIntegration)
                         NSApp.terminate(nil); return
@@ -87,7 +92,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         NSApp.terminate(nil); return
                     }
                     if !terminalFollowOnly {
-                        if !workspaceSmokeOnly { try await runSmokeTest(controller) }
+                        if !workspaceSmokeOnly {
+                            try await runPlacesSmokeTest(workspace)
+                            try await runSmokeTest(controller)
+                        }
                         try await runWorkspaceSmokeTest(workspace)
                         try await runDragDropSmokeTest(workspace)
                         try await runFileBrowserIntegrationSmokeTest(workspace, integration: fileBrowserIntegration)
@@ -216,6 +224,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item(view, "Refresh", #selector(browser.refresh), "r", target: browser)
         item(view, "Filter This Folder", #selector(browser.focusFilter), "f", target: browser)
         let go = submenu("Go")
+        item(go, "Add Current Folder to Places", #selector(browser.addCurrentFolderToPlaces), target: browser)
+        item(go, "Add Folders to Places…", #selector(Sidebar.choosePlaces), target: workspace.sidebar)
+        go.addItem(.separator())
         item(go, "Connect to Server…", #selector(browser.connectToServer), "k", target: browser)
         go.addItem(.separator())
         item(go, "Back", #selector(browser.goBack), "[", target: browser)
@@ -241,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let browser { DefaultFileBrowser.show(in: browser) }
     }
     @objc private func showAbout() {
-        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.11", .version: "23", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
+        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.13", .version: "25", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
     }
 }
 

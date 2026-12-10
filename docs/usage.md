@@ -14,6 +14,16 @@ This does not replace the desktop or the system’s Open and Save dialogs. Some 
 
 To undo the change, choose **Foldr → Default File Browser… → Use Finder**, then log out and back in. Switch back before uninstalling Foldr.
 
+## Places
+
+Pin your frequently used folders in the sidebar. Click **+** beside **Places** to choose one or several folders, or choose **Go → Add Current Folder to Places**. In List, Tiles, or Photos, you can also select folders, right-click, and choose **Add to Places**. Duplicate shortcuts are ignored.
+
+Right-click any Place and choose **Remove from Places** to remove its shortcut. This works for the default Home, Desktop, Documents, Downloads, Pictures, and Macintosh HD entries too. The folder and its contents stay untouched, and removing the shortcut leaves your current view open.
+
+To personalize a shortcut, right-click it and choose **Change Icon**. Pick from Folder, Home, Documents, Photos, Camera, Music, Video, Work, Archive, Code, Downloads, Desktop, Drive, Network, Favorite, or Art. Each option has a preview; the current choice is checked. **Default** restores the original icon. Your choice is saved across launches and adapts to the active theme. It changes the shortcut inside Foldr, leaving the folder's icon in other apps unchanged.
+
+Places are shared across all tabs and panes and remembered after quitting, even if you remove every entry. Long lists scroll within the sidebar. Mounted network folders can be pinned just like local ones; their shortcuts remain when the server is offline. Connect or mount the share before opening it again. Shortcuts refer to saved paths; if you move or rename a folder, remove its old shortcut and add the new location.
+
 ## Appearance
 
 Click **Theme** in the toolbar, or press **⌘,**. Cream is the default, with warm parchment backgrounds and brown ink. Available themes are Cream, Vintage Macintosh, Windows 95, Windows XP (Luna), Mac OS X (Aqua), Mac OS X (Brushed Metal), Gruvbox Light, Gruvbox Dark, Everforest, Ayu Mirage, Catppuccin Mocha, and Catppuccin Latte.

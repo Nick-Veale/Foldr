@@ -232,6 +232,17 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
             let item = NSMenuItem(title: title, action: action, keyEquivalent: ""); item.target = self; menu.addItem(item)
         }
         table.menu = menu
+        let addPlace = NSMenuItem(title: "Add to Places", action: #selector(addSelectedFoldersToPlaces), keyEquivalent: "")
+        addPlace.target = self; menu.insertItem(addPlace, at: 1)
+    }
+
+    @objc func addCurrentFolderToPlaces() {
+        guard !isLoading else { return }
+        sidebar.addPlaces([currentDirectory])
+    }
+    @objc func addSelectedFoldersToPlaces() {
+        guard !operationInProgress, !isLoading, !selectedEntries.isEmpty, selectedEntries.allSatisfy(\.isBrowsable) else { return }
+        sidebar.addPlaces(selectedEntries.map(\.url))
     }
 
     func revealExternalSelection(_ selection: [URL], in directory: URL) {
@@ -671,6 +682,8 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         let ready = !operationInProgress && !isLoading
         switch menuItem.action {
+        case #selector(addCurrentFolderToPlaces): return !isLoading && !sidebar.containsPlace(currentDirectory)
+        case #selector(addSelectedFoldersToPlaces): return ready && !selectedEntries.isEmpty && selectedEntries.allSatisfy(\.isBrowsable) && selectedEntries.contains { !sidebar.containsPlace($0.url) }
         case #selector(renameFile): return ready && selectedEntries.count == 1
         case #selector(groupSelected), #selector(copy(_:)), #selector(trashFiles), #selector(openSelected), #selector(toggleQuickLook): return ready && !selectedEntries.isEmpty
         case #selector(paste(_:)), #selector(moveHere): return ready && NSPasteboard.general.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])

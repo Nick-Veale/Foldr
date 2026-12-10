@@ -45,6 +45,29 @@ enum Retro {
                 for p in points.dropFirst() { path.line(to: NSPoint(x: p.0, y: p.1)) }; path.stroke()
             }
             switch kind {
+            case .music:
+                polygon([(12,19),(12,26),(27,29),(27,22)], fill: panel)
+                line([(12,19),(12,7)]); line([(27,22),(27,10)])
+                ink.setFill()
+                NSBezierPath(ovalIn: NSRect(x: 4, y: 3, width: 8, height: 7)).fill()
+                NSBezierPath(ovalIn: NSRect(x: 19, y: 6, width: 8, height: 7)).fill()
+            case .video:
+                polygon([(3,5),(3,27),(29,27),(29,5)], fill: panel)
+                for y in [CGFloat(8), 15, 22] {
+                    ink.setFill(); NSRect(x: 5, y: y, width: 3, height: 3).fill(); NSRect(x: 24, y: y, width: 3, height: 3).fill()
+                }
+                polygon([(12,10),(12,22),(21,16)], fill: paper)
+            case .briefcase:
+                polygon([(11,24),(11,29),(21,29),(21,24)], fill: panel)
+                polygon([(3,5),(3,24),(29,24),(29,5)], fill: paper)
+                line([(3,16),(29,16)])
+                polygon([(13,13),(13,19),(19,19),(19,13)], fill: panel)
+            case .archive:
+                polygon([(5,4),(5,23),(27,23),(27,4)], fill: panel)
+                polygon([(3,23),(3,28),(29,28),(29,23)], fill: paper)
+                polygon([(11,14),(11,19),(21,19),(21,14)], fill: paper)
+            case .star:
+                polygon([(16,29),(20,20),(30,19),(22,12),(25,3),(16,8),(7,3),(10,12),(2,19),(12,20)], fill: panel)
             case .photos:
                 polygon([(3,7),(3,24),(10,24),(12,28),(21,28),(23,24),(29,24),(29,7)], fill: panel)
                 let lens = NSBezierPath(ovalIn: NSRect(x: 10, y: 10, width: 13, height: 13)); lens.lineWidth = 1.7
@@ -138,7 +161,7 @@ enum Retro {
 }
 
 import FoldrCore
-enum PixelIcon { case folder, newFolder, file, image, disk, home, download, desktop, copy, paste, rename, trash, back, forward, up, refresh, eye, palette, network, terminal, list, tiles, photos }
+enum PixelIcon { case folder, newFolder, file, image, disk, home, download, desktop, copy, paste, rename, trash, back, forward, up, refresh, eye, palette, network, terminal, list, tiles, photos, music, video, briefcase, archive, star }
 
 class Surface: NSView, Themeable {
     var role: ThemeRole
