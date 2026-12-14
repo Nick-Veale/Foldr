@@ -24,7 +24,7 @@
 
 Open a folder, press **Control + backtick**, and run a command right there: `git status`, `ls -lah`, or whatever the job needs. Navigate to another folder and the terminal follows. Each pane has its own interactive shell.
 
-- **Follows your folders.** With zsh, the terminal changes directory as you browse, even while the drawer is hidden. There is no need to copy paths or keep typing `cd`.
+- **Follows your folders.** With zsh, the terminal changes directory as you browse and runs `pwd` to confirm the current path, even while the drawer is hidden. There is no need to copy paths or keep typing `cd`.
 - **Keeps your input intact.** Anything you have started typing stays at the prompt. Following a folder never submits your unfinished command.
 - **Lets running commands finish.** Programs and multiline commands keep their original directory. When the prompt returns, the terminal follows the latest folder you visited.
 - **Keeps the session alive.** Hide the drawer or switch tabs and return to the same shell, output, and running work.

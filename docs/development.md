@@ -42,6 +42,8 @@ The native terminal uses pinned SwiftTerm 1.21.0 and a local pseudo-terminal. It
 
 ## Run checks
 
+After a successful terminal folder sync, the zsh hook runs `builtin pwd -L`. The hook invalidates the ZLE display before output and redraws the prompt with the edit buffer intact. It reports the logical working directory once per accepted sync request, without spawning a process or listing files; ordinary prompts do not repeat it. Focused coverage is available with `.build/debug/Foldr --terminal-follow-smoke-test --path /private/tmp`, including deferred path reports, unfinished input, failed syncs, empty folders, and refresh behavior.
+
 ```sh
 bash scripts/test.sh
 ```

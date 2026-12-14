@@ -87,7 +87,7 @@ final class TerminalDirectorySync {
     if [[ "$_foldr_user_rcs" == on && -r "$ZDOTDIR/.zshrc" ]]; then
         source "$ZDOTDIR/.zshrc"
     fi
-    if [[ "$FOLDR_SHELL_TESTING" == 1 ]]; then PS1='foldr-test% '; RPS1=''; fi
+    if [[ "$FOLDR_SHELL_TESTING" == 1 ]]; then PS1='foldr-test% '; RPS1=''; bindkey -e; fi
     unset FOLDR_USER_ZDOTDIR FOLDR_SHELL_TESTING
     zmodload zsh/system
     autoload -Uz add-zsh-hook
@@ -116,7 +116,11 @@ final class TerminalDirectorySync {
         } < "$_foldr_root/target"
         if [[ "$revision" != "$_foldr_last_revision" ]]; then
             typeset -g _foldr_last_revision="$revision"
-            builtin cd -- "$target"
+            # Make room for output without submitting or changing the edit buffer.
+            if zle; then zle -I; fi
+            # Report the synced path without spawning a process or listing files.
+            # The builtin also avoids prompt redraw issues with external commands.
+            builtin cd -- "$target" && builtin pwd -L
         fi
         printf '%s\n%s\0' "$_foldr_last_revision" "$PWD" > "$_foldr_root/status"
     }
@@ -124,12 +128,14 @@ final class TerminalDirectorySync {
         emulate -L zsh
         # A continuation prompt or vared must finish before changing its context.
         _foldr_drain
-        [[ "$CONTEXT" == start ]] || return
+        zle _foldr_can_follow || return
         _foldr_follow
-        zle reset-prompt
     }
+    # CONTEXT is only available inside a widget. Keep output in the ordinary
+    # descriptor handler so ZLE restores the prompt below it, with input intact.
+    _foldr_can_follow() { [[ "$CONTEXT" == start ]] }
     add-zsh-hook precmd _foldr_follow
-    zle -N _foldr_ready
-    zle -F -w "$_foldr_fd" _foldr_ready
+    zle -N _foldr_can_follow
+    zle -F "$_foldr_fd" _foldr_ready
     """#
 }
