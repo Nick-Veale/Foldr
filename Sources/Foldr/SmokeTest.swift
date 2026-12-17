@@ -134,6 +134,8 @@ func runSmokeTest(_ browser: BrowserPaneController) async throws {
     browser.toggleInspector(); try check(browser.inspector.isHidden, "Hide inspector")
     browser.toggleInspector(); try check(!browser.inspector.isHidden, "Show inspector")
     try await runInspectorSmokeTest(browser)
+    try await runDocumentPreviewSmokeTest(browser)
+    try await runFolderPreviewSmokeTest(browser)
     try await runFolderNavigationSmokeTest(browser)
     try await runFeatureSmokeTest(browser)
     try await runPhotosSmokeTest(browser)

@@ -44,6 +44,10 @@ Each pane keeps its own path, selection, filter, view mode, navigation history, 
 
 **Keep dragging through nested folders.** Pause over a folder for just under a second to open it, then move onto the next folder and pause again. The whole selection stays attached until you drop it at the destination.
 
+**Move files between tabs.** Keep holding the mouse button and press **⌘1–⌘9** to switch tabs, or **⇧⌘[ / ⇧⌘]** to cycle through them. Drop onto a folder or into the destination tab’s file area. The original selection stays attached as you switch tabs and navigate.
+
+**Drag into other apps.** Drop files from List, Tiles, or Photos into Chrome upload areas, mail attachments, or other apps that accept files. External drops copy or open the files, leaving the originals in place. Photos view sends the displayed HIF/JPG; use List or Tiles to include RAW companions.
+
 Need to move something up a folder? Keep dragging and press your mouse’s **Back** button, or pause over the toolbar’s **Back/Up** button. **Forward** works too. Navigation keeps hold of the original files; drop them when you reach the destination.
 
 ![Cream theme with two tabs, side-by-side file panes, and a resizable terminal drawer.](docs/images/cream-workspace.png)
@@ -54,10 +58,11 @@ Switching tabs preserves the views without reloading their folders. **⌘1–⌘
 
 Foldr puts the full folder path at the top and keeps everyday file operations close by.
 
-- **Everyday essentials.** Create folders, rename, multi-select, copy/paste, move, and send files to Trash. Press **⇧⌘G** to name a new folder and move the selection into it, in the same directory.
+- **Everyday essentials.** Create folders, rename, multi-select, copy/paste, move, and send files to Trash. Right-click in the file area and choose **New Folder…**, including in empty folders. Press **⇧⌘G** to name a new folder and move the selection into it, in the same directory.
 - **A proper path bar.** Type a path, paste a `file://` URL, or use `~`. Back climbs one level up the folder tree; Forward retraces the folders you backed out of. Mouse side buttons work too, including navigation gestures from Logi Options+.
 - **Find what you need.** Filter the current folder, sort the list by name, kind, size, or date, and toggle hidden files. Folder listings refresh as items are added, removed, or renamed.
-- **Room for previews.** Drag the inspector’s left divider to enlarge images, or press Space for macOS Quick Look. Inspector width is remembered, and double-clicking the divider resets it. HIF/HEIF and RAF embedded previews are supported.
+- **Room for previews.** Inspect images, text and code files, formatted Markdown, PDFs, and other documents supported by macOS Quick Look. Text is selectable and scrollable; large files show a bounded excerpt to keep browsing responsive. Drag the inspector’s left divider for more room, or press Space for a separate Quick Look window. HIF/HEIF and RAF embedded previews remain supported.
+- **Peek inside folders.** Select a folder to see its contents in the inspector, with folders first and names sorted naturally. Double-click a preview item to reveal it in the main file view. Large previews show up to 200 items to keep browsing responsive.
 - **Your files, wherever they live.** Browse external drives and mounted network shares, or press **⌘K** to connect to an SMB, AFP, or NFS server. Mounted shares appear in the sidebar; nearby SMB/AFP servers can be discovered in the connection dialog.
 - **Your own Places.** Click **+** beside Places to pin folders, choose **Go → Add Current Folder to Places**, or right-click selected folders and choose **Add to Places**. Right-click any Place to choose from 16 retro icons or remove its shortcut, including the defaults. Your folders and icon choices are remembered across launches.
 

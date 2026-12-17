@@ -145,7 +145,10 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         center.addSubview(closePaneButton); closePaneButton.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([closePaneButton.trailingAnchor.constraint(equalTo: center.trailingAnchor, constant: -12), closePaneButton.topAnchor.constraint(equalTo: center.topAnchor, constant: 16), closePaneButton.widthAnchor.constraint(equalToConstant: 28)])
         configureTable()
-        grid.collection.menu = table.menu?.copy() as? NSMenu
+        // Empty scroll areas and the empty-folder label need the menu too.
+        for surface in [grid.collection, grid, listScroll, fileDropSurface, emptyLabel] as [NSView] {
+            surface.menu = table.menu?.copy() as? NSMenu
+        }
         grid.collection.onOpen = table.onOpen; grid.collection.onRename = table.onRename
         grid.collection.onPreview = table.onPreview; grid.collection.onParent = table.onParent
         grid.onSelection = { [weak self] indexes in self?.table.selectRowIndexes(indexes, byExtendingSelection: false) }
@@ -222,7 +225,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         table.allowsMultipleSelection = true; table.allowsEmptySelection = true; table.focusRingType = .none
         table.dataSource = self; table.delegate = self; table.target = self; table.doubleAction = #selector(openSelected)
         table.setDraggingSourceOperationMask(.move, forLocal: true)
-        table.setDraggingSourceOperationMask([], forLocal: false)
+        table.setDraggingSourceOperationMask(.copy, forLocal: false)
         table.headerView?.frame.size.height = 29
         table.setAccessibilityLabel("Files in current folder")
         table.onOpen = { [weak self] in self?.openSelected() }; table.onRename = { [weak self] in self?.renameFile() }
@@ -234,6 +237,9 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         table.menu = menu
         let addPlace = NSMenuItem(title: "Add to Places", action: #selector(addSelectedFoldersToPlaces), keyEquivalent: "")
         addPlace.target = self; menu.insertItem(addPlace, at: 1)
+        let createFolder = NSMenuItem(title: "New Folder…", action: #selector(newFolder), keyEquivalent: "")
+        createFolder.target = self
+        menu.insertItem(.separator(), at: 0); menu.insertItem(createFolder, at: 0)
     }
 
     @objc func addCurrentFolderToPlaces() {
@@ -343,7 +349,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
     private func showSelectionInInspector() {
         guard isActive else { return }
         let group = selectedEntries.count == 1 ? listing.photoGroups[selectedEntries[0].url] : nil
-        inspector.show(selectedEntries, photoGroup: viewMode == .photos ? group : nil)
+        inspector.show(selectedEntries, photoGroup: viewMode == .photos ? group : nil, showHidden: showHidden)
     }
     private func updateStatus() {
         let count = selectedEntries.count
@@ -449,7 +455,13 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         if selectedEntries.count == 1, let entry = selectedEntries.first, entry.isBrowsable { navigate(entry.url) }
         else if !isLoading { for entry in selectedEntries { NSWorkspace.shared.open(entry.url) } }
     }
-    @objc func toggleHidden() { showHidden.toggle(); sidebar.showHidden = showHidden; navigate(currentDirectory, refresh: true) }
+    @objc func toggleHidden() {
+        showHidden.toggle(); sidebar.showHidden = showHidden
+        // The parent listing may be identical even though its selected child
+        // folder has hidden contents. Update that preview independently.
+        if isActive { inspector.setShowHidden(showHidden) }
+        navigate(currentDirectory, refresh: true)
+    }
     func focusFiles() { guard isActive else { return }; window?.makeFirstResponder(isGrid ? grid.collection : table) }
     @objc func showList() { setViewMode(.list) }
     @objc func showTiles() { setViewMode(.tiles) }
@@ -568,6 +580,9 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         let token = UUID().uuidString
         dragRecords[token] = (entries[row], currentDirectory)
         let item = NSPasteboardItem(); item.setString(token, forType: PaneFileDrag.pasteboardType)
+        // Other apps consume standard file URLs. Keep one URL per item alongside
+        // our internal move token; publishing a path never reads the file itself.
+        item.setString(entries[row].url.absoluteString, forType: .fileURL)
         return item
     }
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? { fileDragWriter(for: row) }

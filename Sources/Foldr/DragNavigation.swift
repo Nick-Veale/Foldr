@@ -58,6 +58,18 @@ final class DragNavigationController {
         guard self.drag?.source === drag.source, workspace?.activeTab.panes.contains(where: { $0 === pane }) == true else { return }
         if self.pane !== pane { cancelHover(); self.pane = pane; workspace?.activate(pane) }
     }
+    func didSelectTab() {
+        guard isActive, let workspace else { return }
+        let point = pane?.fileDropSurface.lastDraggingLocation ?? workspace.window?.mouseLocationOutsideOfEventStream
+        cancelHover()
+        workspace.allPanes.forEach { $0.fileDropSurface.clearDrag() }
+        pane = workspace.activePane
+        // Keep the source/pasteboard alive in its hidden tab. Only navigation
+        // and drop feedback follow the destination; switching never moves files.
+        for destination in workspace.activeTab.panes {
+            destination.fileDropSurface.requireMovement(after: point)
+        }
+    }
     private func cancelHover() {
         workspace?.buttons.values.compactMap { $0 as? NavigationDropButton }.forEach { $0.cancelHover() }
         workspace?.allPanes.forEach { $0.fileDropSurface.cancelFolderHover() }
@@ -98,10 +110,25 @@ final class DragNavigationController {
         case .swipe:
             return window.handleNavigationSwipe(deltaX: event.deltaX, deltaY: event.deltaY, phase: event.phase, timestamp: event.timestamp)
         case .keyDown:
-            guard event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
-                  let key = event.charactersIgnoringModifiers, key == "[" || key == "]" else { return false }
-            if !event.isARepeat { navigate(key == "[" ? .back : .forward) }
-            return true
+            let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+            guard window.attachedSheet == nil, let key = event.charactersIgnoringModifiers else { return false }
+            if modifiers == .command {
+                if key.count == 1, let number = Int(key), (1...9).contains(number) {
+                    if !event.isARepeat { workspace?.selectTab(number: number) }
+                    return true
+                }
+                if key == "[" || key == "]" {
+                    if !event.isARepeat { navigate(key == "[" ? .back : .forward) }
+                    return true
+                }
+            }
+            if modifiers == [.command, .shift], ["[", "]", "{", "}"].contains(key) {
+                if !event.isARepeat {
+                    if key == "[" || key == "{" { workspace?.previousTab() } else { workspace?.nextTab() }
+                }
+                return true
+            }
+            return false
         default: return false
         }
     }

@@ -39,7 +39,7 @@ final class InspectorSplitView: NSSplitView, NSSplitViewDelegate, Themeable {
     }
     func setInspectorHidden(_ hidden: Bool) {
         inspector.isHidden = hidden; layoutPanes()
-        if !hidden { inspector.refreshPreviewResolution() }
+        inspector.visibilityDidChange()
     }
     private func saveWidth() {
         if shouldPersist() { preferences.set(preferredInspectorWidth, forKey: "inspector.width") }

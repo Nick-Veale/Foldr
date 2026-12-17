@@ -1,8 +1,9 @@
 import AppKit
 import FoldrCore
 
-/// Private, session-scoped tokens: a drop can only resolve files supplied by
-/// another pane in this window. The system clipboard is never touched.
+/// Private, session-scoped tokens authorize moves inside this window. Each drag
+/// item also publishes a standard file URL for other apps, with copy semantics.
+/// The system clipboard is never touched.
 struct PaneFileDrag {
     static let pasteboardType = NSPasteboard.PasteboardType("app.foldr.pane-file")
     let source: BrowserPaneController

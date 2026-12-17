@@ -271,7 +271,7 @@ final class FileTable: NSTableView {
     override func menu(for event: NSEvent) -> NSMenu? {
         let row = row(at: convert(event.locationInWindow, from: nil))
         if row >= 0 && !selectedRowIndexes.contains(row) { selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false) }
-        return super.menu(for: event)
+        return menu
     }
 }
 

@@ -44,6 +44,18 @@ func runDragDropSmokeTest(_ workspace: BrowserWindowController) async throws {
     defer { workspace.selectTab(originalTab); workspace.closeTab(testTab) }
     let clipboardRevision = NSPasteboard.general.changeCount
 
+    try await runExternalDragSmokeTest(source: source, root: root)
+    if CommandLine.arguments.contains("--external-only") {
+        try check(NSPasteboard.general.changeCount == clipboardRevision, "External dragging never changes the clipboard")
+        return
+    }
+
+    if CommandLine.arguments.contains("--tabs-only") {
+        try await runTabDragSmokeTest(source: source, root: root)
+        try check(NSPasteboard.general.changeCount == clipboardRevision, "Cross-tab dragging never changes the clipboard")
+        return
+    }
+
     for mode in [FileViewMode.list, .tiles, .photos] {
         let from = try FileSystem.createFolder(named: "Source-\(mode.rawValue)", in: root)
         let to = try FileSystem.createFolder(named: "Destination-\(mode.rawValue)", in: root)
@@ -104,8 +116,159 @@ func runDragDropSmokeTest(_ workspace: BrowserWindowController) async throws {
     try await runFolderDropSmokeTest(source: source, otherPane: destination, root: root)
     try await runDragNavigationSmokeTest(source: source, otherPane: destination, root: root)
     try await runSpringFolderSmokeTest(source: source, otherPane: destination, root: root)
+    try await runTabDragSmokeTest(source: source, root: root)
     try check(NSPasteboard.general.changeCount == clipboardRevision, "Dragging never changes the clipboard")
     print("DRAG DROP UI PASSED: List, Tiles, Photos, multi-selection, empty panes, cancellation, source identity, busy/same-directory rejection, refresh, and clipboard preservation")
+}
+
+@MainActor
+private func runExternalDragSmokeTest(source: BrowserPaneController, root: URL) async throws {
+    func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
+        if !condition() { throw SmokeFailure.failed(message) }
+    }
+    for mode in [FileViewMode.list, .tiles, .photos] {
+        let directory = try FileSystem.createFolder(named: "Export-\(mode.rawValue)", in: root)
+        let names = ["café #1 100%.jpg", "夏 photo.hif", "café #1 100%.raf"]
+        for name in names { try Data(name.utf8).write(to: directory.appendingPathComponent(name)) }
+        let folder = try FileSystem.createFolder(named: "Folder & files", in: directory)
+        let expected = [directory.appendingPathComponent(names[0]), directory.appendingPathComponent(names[1]), folder]
+        source.setViewMode(mode, persist: false); source.navigate(directory)
+        let deadline = Date().addingTimeInterval(10)
+        while source.isLoading || source.currentDirectory != directory {
+            if Date() > deadline { throw SmokeFailure.failed("External drag fixtures did not load") }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        let rows = IndexSet(source.entries.indices.filter { expected.map(\.path).contains(source.entries[$0].url.path) })
+        let board = NSPasteboard.withUniqueName()
+        defer { source.endFileDrag(); board.releaseGlobally() }
+        let writers = rows.compactMap { row in
+            source.isGrid ? source.grid.collectionView(source.grid.collection, pasteboardWriterForItemAt: IndexPath(item: row, section: 0)) : source.tableView(source.table, pasteboardWriterForRow: row)
+        }
+        try check(writers.count == 3 && board.writeObjects(writers), "Files and folders publish one drag item each")
+        func readURLs() -> [URL] {
+            board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        }
+        try check(readURLs().map(\.path).sorted() == expected.map(\.path).sorted(),
+                  "Standard AppKit readers decode multiple file URLs with spaces, Unicode, #, %, and folders")
+        let payload = source.resolveFileDrag(board)
+        try check(payload?.entries.map(\.url.path).sorted() == expected.map(\.path).sorted(), "Standard file URLs coexist with internal move tokens")
+        source.workspace?.dragNavigation.begin(payload!)
+        source.table.deselectAll(nil)
+        // Both native drag-ended callbacks use this cleanup, regardless of
+        // whether the receiving app accepted the files or the drag was cancelled.
+        source.endFileDrag()
+        try check(source.resolveFileDrag(board) == nil && source.workspace?.dragNavigation.isActive == false, "External completion clears internal drag state")
+        try check(readURLs().map(\.path).sorted() == expected.map(\.path).sorted(), "Standard URLs remain readable after drag cleanup")
+        for name in names {
+            let contents = try String(contentsOf: directory.appendingPathComponent(name), encoding: .utf8)
+            try check(contents == name, "External copies preserve the original files and RAW companions")
+        }
+        try check(FileSystem.exists(folder), "External copies preserve source folders")
+    }
+    print("EXTERNAL DRAG UI PASSED: standard file URLs, multiple files/folders, special characters, Photos representatives, source preservation, and cleanup in List/Tiles/Photos")
+}
+
+@MainActor
+private func runTabDragSmokeTest(source: BrowserPaneController, root: URL) async throws {
+    func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
+        if !condition() { throw SmokeFailure.failed(message) }
+    }
+    func until(_ message: String, _ condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(10)
+        while !condition() {
+            if Date() > deadline { throw SmokeFailure.failed("Timed out: \(message)") }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+    }
+    let workspace = source.workspace!, window = source.window!, navigation = workspace.dragNavigation
+    let app = NSApp as! NavigationApplication, sourceTab = workspace.activeTab!
+    workspace.newTab()
+    let targetTab = workspace.activeTab!, destination = workspace.activePane!
+    let targetNumber = workspace.tabs.firstIndex(where: { $0 === targetTab })! + 1
+    let sourceNumber = workspace.tabs.firstIndex(where: { $0 === sourceTab })! + 1
+    defer { source.endFileDrag(); workspace.selectTab(sourceTab); workspace.closeTab(targetTab) }
+    func key(_ text: String, modifiers: NSEvent.ModifierFlags = .command, repeatKey: Bool = false) throws {
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 700,
+                                    windowNumber: window.windowNumber, context: nil, characters: text,
+                                    charactersIgnoringModifiers: text, isARepeat: repeatKey, keyCode: 0)!
+        let movement = NSEvent.mouseEvent(with: .leftMouseDragged, location: .zero, modifierFlags: [], timestamp: 701,
+                                         windowNumber: window.windowNumber, context: nil, eventNumber: 6143, clickCount: 1, pressure: 1)!
+        app.postEvent(movement, atStart: true); app.postEvent(event, atStart: true)
+        let next = app.nextEvent(matching: .leftMouseDragged, until: Date().addingTimeInterval(0.1), inMode: .eventTracking, dequeue: true)
+        try check(next?.eventNumber == 6143, "Tab keys leave the drag movement event intact")
+    }
+    for mode in [FileViewMode.list, .tiles, .photos] {
+        let from = try FileSystem.createFolder(named: "TabSource-\(mode.rawValue)", in: root)
+        let to = try FileSystem.createFolder(named: "TabDestination-\(mode.rawValue)", in: root)
+        let folder = try FileSystem.createFolder(named: "Hover", in: from)
+        for name in ["a.jpg", "a.raf", "b.hif", "b.raf"] { try Data(name.utf8).write(to: from.appendingPathComponent(name)) }
+        source.setViewMode(mode, persist: false); destination.setViewMode(mode, persist: false)
+        source.navigate(from); destination.navigate(to)
+        try await until("tab fixtures") { !source.isLoading && !destination.isLoading && source.currentDirectory == from && destination.currentDirectory == to }
+        workspace.selectTab(sourceTab); workspace.activate(source); sourceTab.revealActivePane()
+        let rows = IndexSet(source.entries.indices.filter { ["a.jpg", "b.hif"].contains(source.entries[$0].name) })
+        source.table.selectRowIndexes(rows, byExtendingSelection: false)
+        let drag = FixtureDrag(); drag.draggingSource = source.isGrid ? source.grid.collection : source.table
+        drag.draggingDestinationWindow = window
+        try check(drag.draggingPasteboard.writeObjects(rows.compactMap { source.fileDragWriter(for: $0) }), "Prepare a multi-file cross-tab drag")
+        defer { source.endFileDrag(); drag.draggingPasteboard.releaseGlobally() }
+        let payload = source.resolveFileDrag(drag.draggingPasteboard)!
+        navigation.begin(payload)
+        let folderRow = source.entries.firstIndex(where: { $0.url == folder })!
+        window.contentView?.layoutSubtreeIfNeeded()
+        if source.isGrid {
+            let frame = source.grid.collection.collectionViewLayout!.layoutAttributesForItem(at: IndexPath(item: folderRow, section: 0))!.frame
+            drag.draggingLocation = source.grid.collection.convert(NSPoint(x: frame.midX, y: frame.midY), to: nil)
+        } else {
+            drag.draggingLocation = source.table.convert(NSPoint(x: 70, y: source.table.rect(ofRow: folderRow).midY), to: nil)
+        }
+        try check(source.fileDropSurface.draggingEntered(drag) == .move && source.fileDropSurface.isFolderHoverPending, "Source folder hover is armed before switching tabs")
+        try key("9")
+        try check(workspace.activeTab === sourceTab && navigation.isActive, "Missing numbered tab leaves drag intact")
+        try key(String(targetNumber))
+        try check(workspace.activeTab === targetTab && navigation.pane === destination && navigation.isActive, "Command-number switches tabs inside drag tracking")
+        try check(!source.fileDropSurface.isFolderHoverPending && !source.fileDropSurface.isDropHighlighted, "Tab switching cancels hidden folder hover and feedback")
+        try check(!source.canReceiveFileDrag(payload, into: folder), "Hidden source cannot accept a stale drop")
+        try check(source.resolveFileDrag(drag.draggingPasteboard)?.entries.map(\.url) == payload.entries.map(\.url), "Hidden tab retains every original drag token")
+        try key("{", modifiers: [.command, .shift])
+        try check(workspace.activeTab === sourceTab, "Shift-Command-[ cycles backward during a drag")
+        try key("]", modifiers: [.command, .shift])
+        try check(workspace.activeTab === targetTab, "Shift-Command-] cycles forward during a drag")
+        try key("}", modifiers: [.command, .shift], repeatKey: true)
+        try check(workspace.activeTab === targetTab, "Repeated tab key does not cycle through additional tabs")
+        try key("[")
+        try await until("destination Back") { !destination.isLoading && destination.currentDirectory.path == root.path }
+        try check(source.currentDirectory == from, "Folder navigation after a tab switch targets the destination")
+        try key("]")
+        try await until("destination Forward") { !destination.isLoading && destination.currentDirectory == to }
+        try check(FileSystem.exists(from.appendingPathComponent("a.jpg")) && destination.entries.isEmpty, "Switching tabs never moves files before a drop")
+
+        let area = destination.fileDropSurface
+        drag.draggingLocation = area.convert(NSPoint(x: 20, y: 40), to: nil)
+        try check(area.draggingEntered(drag) == .move && area.isDropHighlighted, "Visible destination resolves a hidden-tab drag")
+        navigation.end()
+        try check(!area.isDropHighlighted && app.fileDragNavigation == nil && FileSystem.exists(from.appendingPathComponent("a.jpg")), "Cancel after switching clears feedback without moving files")
+        workspace.selectTab(sourceTab); navigation.begin(payload)
+        try key(String(targetNumber))
+        if CommandLine.arguments.contains("--native-drag") {
+            source.endFileDrag(); workspace.selectTab(sourceTab)
+            source.table.selectRowIndexes(rows, byExtendingSelection: false)
+            try await exerciseNativeFileDrag(source: source, destination: destination, firstRow: rows.first!, targetTabNumber: targetNumber)
+        } else {
+            try check(area.draggingEntered(drag) == .move && area.prepareForDragOperation(drag) && area.performDragOperation(drag), "Drop moves the held selection across tabs")
+            source.endFileDrag()
+        }
+        try await until("cross-tab move and both refreshes") {
+            !source.isLoading && !destination.isLoading && !source.isPerformingOperation && !destination.isPerformingOperation &&
+            destination.entries.map(\.name).sorted() == ["a.jpg", "b.hif"] && !source.entries.contains { ["a.jpg", "b.hif"].contains($0.name) }
+        }
+        try check(destination.selectedEntries.map(\.name).sorted() == ["a.jpg", "b.hif"], "Cross-tab move selects moved files")
+        try check(FileSystem.exists(from.appendingPathComponent("a.raf")) && FileSystem.exists(from.appendingPathComponent("b.raf")), "Cross-tab photo moves preserve RAW companions")
+        let contents = try String(contentsOf: to.appendingPathComponent("a.jpg"), encoding: .utf8)
+        try check(contents == "a.jpg", "Cross-tab move preserves contents")
+        workspace.selectTab(number: sourceNumber)
+    }
+    print("TAB DRAG UI PASSED: tracking-loop numbered/cycling shortcuts, hidden source, hover cleanup, destination navigation, cancellation, multi-file moves, and both listings in List/Tiles/Photos")
 }
 
 @MainActor
@@ -404,7 +567,7 @@ private func runFolderDropSmokeTest(source: BrowserPaneController, otherPane: Br
 /// Opt-in WindowServer drag verification. Uses only disposable fixtures and
 /// restores the pointer; ordinary smoke checks don't inject global mouse events.
 @MainActor
-private func exerciseNativeFileDrag(source: BrowserPaneController, destination: BrowserPaneController, firstRow: Int) async throws {
+private func exerciseNativeFileDrag(source: BrowserPaneController, destination: BrowserPaneController, firstRow: Int, targetTabNumber: Int? = nil) async throws {
     guard CGPreflightPostEventAccess(), let window = source.window else { throw SmokeFailure.failed("Native mouse check requires Accessibility permission for the test runner") }
     source.workspace?.activate(source)
     NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil)
@@ -432,6 +595,15 @@ private func exerciseNativeFileDrag(source: BrowserPaneController, destination: 
         }
         post(.mouseMoved, from); Thread.sleep(forTimeInterval: 0.1)
         post(.leftMouseDown, from); Thread.sleep(forTimeInterval: 0.15)
+        if let targetTabNumber {
+            post(.leftMouseDragged, CGPoint(x: from.x + 12, y: from.y + 12)); Thread.sleep(forTimeInterval: 0.2)
+            let codes: [CGKeyCode] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+            for down in [true, false] {
+                let event = CGEvent(keyboardEventSource: nil, virtualKey: codes[targetTabNumber - 1], keyDown: down)
+                event?.flags = .maskCommand; event?.post(tap: .cghidEventTap)
+            }
+            Thread.sleep(forTimeInterval: 0.3)
+        }
         for step in 1...25 {
             let t = CGFloat(step) / 25
             post(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t))

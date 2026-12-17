@@ -42,7 +42,9 @@ Use **⌘1–⌘9** to select tabs by their current position from left to right,
 
 ## Moving files with drag and drop
 
-Select files or folders and drag them onto a folder row or tile to move them inside it. This works within a single pane and between panes; **⌃L** opens another pane. **⌘-click** adds individual items to the selection; **⇧-click** selects a range. The destination folder highlights, and a banner names the folder that will receive the items.
+Select files or folders and drag them onto a folder row or tile to move them inside it. This works within a single pane and between panes or tabs; **⌃L** opens another pane. **⌘-click** adds individual items to the selection; **⇧-click** selects a range. The destination folder highlights, and a banner names the folder that will receive the items.
+
+To move between open tabs, keep the mouse button held and press **⌘1–⌘9**, or cycle with **⇧⌘[ / ⇧⌘]**. The original files stay attached while you switch. Drop onto a folder or into empty space in the destination tab. Mouse Back/Forward and folder hover navigation continue working there. Switching tabs cancels pending folder-opening hovers in the old tab; files move only when dropped.
 
 Drop onto a folder to move items inside without opening it; the parent view stays open and selects the destination folder afterward. Drop on empty space in another pane to move into the directory shown in its path bar. Dropping onto a regular file also uses the pane’s directory. A folder cannot be moved into itself or one of its descendants. List, Tiles, Photos, and empty folders all support drops. In Photos view, only the displayed HIF/JPG file moves; its RAW companions stay behind. Use List or Tiles to select both files when you want to move the pair.
 
@@ -52,7 +54,9 @@ To move an image or other item into its parent folder, start dragging and press 
 
 You can also hold the drag over **Back**, **Up**, or **Forward** in the toolbar for about two-thirds of a second. Each hover advances one folder; move off the button and back onto it to advance again. Moving away before the delay cancels the hover. Releasing over a navigation button cancels the drop without moving files. Drop into the file area or onto a folder once you reach the destination.
 
-Moves run in the background and both panes refresh afterward. Same-folder drops are ignored. Existing names are never overwritten: a collision stops the move. If an error occurs after some files have moved, Foldr tries to return those files and reports their remaining locations if recovery is blocked. Dragging currently works within a pane and between panes in the current tab; drops into the terminal, sidebar, and other apps are not supported.
+Moves run in the background and both panes refresh afterward, including a source pane in a hidden tab. Same-folder drops are ignored. Existing names are never overwritten: a collision stops the move. If an error occurs after some files have moved, Foldr tries to return those files and reports their remaining locations if recovery is blocked. Drops into Foldr’s terminal or sidebar, and incoming drags from other apps, are not supported.
+
+You can drag one or several files **out of Foldr into Chrome or other apps**. Drop onto a file-upload area, attachment target, or another place that accepts files. External drops use copy semantics, leaving the originals in their current folders. List, Tiles, and Photos all support this; Photos sends only the displayed image, so choose List or Tiles to include its RAW companion. Folders can also be dragged out when the receiving app supports them. The receiving app or website decides which file types and folders it accepts.
 
 ## Network servers
 
@@ -77,6 +81,14 @@ Click **Photos** or press **⌥⌘3** for one rendered photo per filename. HIF i
 Drag the divider along the inspector’s left edge to enlarge image previews. Its width is remembered across launches and hide/show, and double-clicking the divider resets it. The file area retains a usable minimum width; shrinking then enlarging the window restores your preferred inspector size. Details scroll below the preview when space is tight. Larger previews load in the background after resizing settles, using bounded 768 / 1,536 / 2,560-pixel sizes in the shared cache.
 
 HIF files are decoded as HEIF. RAF files use their bounded embedded JPEG preview where available, avoiding full RAW development. If ImageIO cannot decode a photo, Foldr tries macOS Quick Look thumbnailing. Camera-specific support still depends on the macOS codecs or installed preview extensions. Embedded preview dimensions are labeled explicitly.
+
+The inspector also displays **text and code files, formatted Markdown, and PDFs**. Text previews are read-only, selectable, and scrollable. Markdown formats headings, emphasis, lists, and code without loading a web page or remote images. PDFs and other document formats use an embedded macOS Quick Look viewer; support for additional formats depends on macOS and installed preview extensions. Media previews do not autoplay.
+
+Select a **folder** to see a scrollable contents preview with names and icons, folders first, and natural filename sorting. It follows the active pane’s **Show Hidden Files** setting and updates when items are added or removed. Double-click an item to reveal and select it in the main file view; single clicks in the preview do not change the main file selection. Empty folders and read errors have separate messages. Very large folders show a sample of up to **200 immediate children**, labeled **open folder for all**. The preview does not scan subfolders, follow child links, calculate recursive sizes, or decode image thumbnails. Opening the folder still displays its full listing.
+
+Document previews use more of the inspector’s height, with file details below them. Text reads and Markdown parsing run in the background, independently of image thumbnails. Large text files show the beginning only—at most 256 KiB read and 64,000 characters displayed—with a notice to open the file for the rest. Changing selection cancels pending work, and hiding the inspector stops new requests and releases its Quick Look view. Binary or unreadable text files show an unavailable message; **Space** or **Open file** provides another way to inspect them.
+
+Right-click in the file area and choose **New Folder…** to create a folder in the directory shown in that pane. This works over items and empty space in List, Tiles, and Photos, including empty folders. The toolbar button and **⇧⌘N** do the same.
 
 Select files and press **⇧⌘G** to name a new folder and move the selection into it. Existing names are never overwritten. A partial failure attempts to return already-moved items; if recovery is blocked, Foldr reports their remaining paths without deleting them.
 

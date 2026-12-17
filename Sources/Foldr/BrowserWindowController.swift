@@ -122,6 +122,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
         sidebar.onError = { [weak self] in self?.activePane.showError($0) }
         sidebar.onConnect = { [weak self] in self?.activePane.connectToServer() }
         inspector.onOpen = { [weak self] in self?.activePane.openSelected() }
+        inspector.onRevealChild = { [weak self] url in
+            guard let self, self.window?.attachedSheet == nil, !self.activePane.isPerformingOperation else { return }
+            self.activePane.revealExternalSelection([url], in: url.deletingLastPathComponent())
+        }
         let leftLine = Retro.divider(); leftLine.widthAnchor.constraint(equalToConstant: 1).isActive = true
         inspectorSplit = InspectorSplitView(browser: tabContainer, inspector: inspector)
         inspectorSplit.shouldPersist = { [weak self] in self?.suppressAlerts == false }
@@ -177,6 +181,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
         for pane in allPanes { pane.grid.updateVisibility() }
         tab.activePane.focusFiles(); tab.revealActivePane()
         if let button = tabButtons[tab.id] { tabStack.scrollToVisible(button.frame) }
+        dragNavigation.didSelectTab()
     }
     func activate(_ pane: BrowserPaneController) {
         guard let activeTab, activeTab.panes.contains(where: { $0 === pane }) else { return }
@@ -251,7 +256,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
         return alert.runModal() == .alertSecondButtonReturn
     }
     func confirmTerminalClose() -> Bool { confirmClose(allPanes) }
-    func shutdown() { dragNavigation.end(); allPanes.forEach { $0.dispose() } }
+    func shutdown() { dragNavigation.end(); inspector.closePreview(); allPanes.forEach { $0.dispose() } }
     func windowShouldClose(_ sender: NSWindow) -> Bool { guard confirmTerminalClose() else { return false }; shutdown(); return true }
     @objc func copy(_ sender: Any?) { activePane.copy(sender) }
     @objc func paste(_ sender: Any?) { activePane.paste(sender) }

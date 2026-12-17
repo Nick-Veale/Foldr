@@ -103,7 +103,7 @@ final class ImageGrid: NSScrollView, NSCollectionViewDataSource, NSCollectionVie
         collection.register(ImageTile.self, forItemWithIdentifier: .init("tile"))
         collection.dataSource = self; collection.delegate = self
         collection.setDraggingSourceOperationMask(.move, forLocal: true)
-        collection.setDraggingSourceOperationMask([], forLocal: false)
+        collection.setDraggingSourceOperationMask(.copy, forLocal: false)
         collection.setAccessibilityLabel("Files as image tiles")
         documentView = collection; hasVerticalScroller = true; autohidesScrollers = true; borderType = .noBorder
         applyTheme()
