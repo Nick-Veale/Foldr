@@ -9,6 +9,13 @@ public struct FileEntry: Identifiable, Sendable, Equatable {
     public let isSymbolicLink: Bool
     public let size: Int64
     public let modified: Date?
+    public let fileIdentifier: String
+    public let attributesModified: Date?
+    /// Includes identity so a replacement with the same size/mtime cannot reuse
+    /// the previous file's preview. These values are prefetched with listings.
+    public var previewVersion: String {
+        "\(fileIdentifier)|\(attributesModified?.timeIntervalSince1970 ?? 0)|\(size)|\(modified?.timeIntervalSince1970 ?? 0)"
+    }
     public var isBrowsable: Bool { isDirectory && !isPackage }
     public var isImage: Bool { !isDirectory && Self.imageExtensions.contains(url.pathExtension.lowercased()) }
     public static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "heic", "heif", "hif", "webp", "tiff", "tif", "bmp", "avif", "raf", "dng", "cr2", "cr3", "nef", "arw", "orf", "rw2"]
@@ -29,8 +36,10 @@ public struct FileEntry: Identifiable, Sendable, Equatable {
         }
     }
 
-    public init(url: URL) throws {
-        let values = try url.resourceValues(forKeys: FileSystem.resourceKeys)
+    public init(url: URL, refresh: Bool = true) throws {
+        var metadataURL = url
+        if refresh { metadataURL.removeAllCachedResourceValues() }
+        let values = try metadataURL.resourceValues(forKeys: FileSystem.resourceKeys)
         self.url = url.standardizedFileURL
         name = url.lastPathComponent
         isSymbolicLink = values.isSymbolicLink ?? false
@@ -39,6 +48,9 @@ public struct FileEntry: Identifiable, Sendable, Equatable {
         isPackage = target?.isPackage ?? values.isPackage ?? false
         size = Int64(values.fileSize ?? 0)
         modified = values.contentModificationDate
+        fileIdentifier = (values.fileResourceIdentifier as? Data)?.base64EncodedString()
+            ?? (values.fileResourceIdentifier as? NSNumber)?.stringValue ?? ""
+        attributesModified = values.attributeModificationDate
     }
 }
 
@@ -58,11 +70,11 @@ public enum FileOperationError: LocalizedError {
 }
 
 public enum FileSystem {
-    public static let resourceKeys: Set<URLResourceKey> = [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
+    public static let resourceKeys: Set<URLResourceKey> = [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey, .fileResourceIdentifierKey, .attributeModificationDateKey]
 
     public static func list(_ directory: URL, showHidden: Bool = false) throws -> [FileEntry] {
         let options: FileManager.DirectoryEnumerationOptions = showHidden ? [] : [.skipsHiddenFiles]
-        return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(resourceKeys), options: options).compactMap { try? FileEntry(url: $0) }
+        return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(resourceKeys), options: options).compactMap { try? FileEntry(url: $0, refresh: false) }
     }
 
     public static func sorted(_ entries: [FileEntry], by sort: FileSort = .name, ascending: Bool = true, filter: String = "") -> [FileEntry] {
@@ -115,7 +127,7 @@ public enum FileSystem {
         return target
     }
 
-    public static func transfer(_ source: URL, into directory: URL, move: Bool = false) throws -> URL {
+    public static func transfer(_ source: URL, into directory: URL, move: Bool = false, willTransfer: (URL) -> Void = { _ in }) throws -> URL {
         let fm = FileManager.default
         let resolvedSource = source.resolvingSymlinksInPath().standardizedFileURL
         let resolvedDirectory = directory.resolvingSymlinksInPath().standardizedFileURL
@@ -131,6 +143,7 @@ public enum FileSystem {
         // Finder-style duplicate names: copies never replace existing items.
         if !move && exists(target) { target = availableCopyURL(for: source, in: directory) }
         guard !exists(target) else { throw FileOperationError.alreadyExists(target.lastPathComponent) }
+        willTransfer(target)
         if move { try fm.moveItem(at: source, to: target) }
         else { try fm.copyItem(at: source, to: target) }
         return target

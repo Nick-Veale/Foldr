@@ -18,6 +18,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
     private(set) var activeTab: WorkspaceTab!
     var activePane: BrowserPaneController! { activeTab?.activePane }
     var allPanes: [BrowserPaneController] { tabs.flatMap(\.panes) }
+    var fileTransfers: [FileTransferSession] = []
+    lazy var copyConflicts = CopyConflictPresenter(window: window!)
+    func transferChanges(in directory: URL) -> [FileTransferChange] { fileTransfers.flatMap { $0.overlay(in: directory) } }
+    func isTransferring(in directory: URL) -> Bool { fileTransfers.contains { $0.directories.contains(directory.path) } }
     lazy var dragNavigation = DragNavigationController(workspace: self)
     var suppressAlerts = false { didSet { allPanes.forEach { $0.suppressAlerts = suppressAlerts } } }
     private let tabContainer = Surface(role: .paper)
@@ -256,7 +260,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSPop
         return alert.runModal() == .alertSecondButtonReturn
     }
     func confirmTerminalClose() -> Bool { confirmClose(allPanes) }
-    func shutdown() { dragNavigation.end(); inspector.closePreview(); allPanes.forEach { $0.dispose() } }
+    func shutdown() { copyConflicts.cancelAll(closing: true); dragNavigation.end(); inspector.closePreview(); allPanes.forEach { $0.dispose() } }
     func windowShouldClose(_ sender: NSWindow) -> Bool { guard confirmTerminalClose() else { return false }; shutdown(); return true }
     @objc func copy(_ sender: Any?) { activePane.copy(sender) }
     @objc func paste(_ sender: Any?) { activePane.paste(sender) }

@@ -50,8 +50,7 @@ final class ThumbnailPipeline {
         cacheReads.maxConcurrentOperationCount = 2; cacheReads.qualityOfService = .userInitiated
     }
     private func key(_ entry: FileEntry, pixels: Int) -> String {
-        // Rendering revision: ignore previously cached rotated/clipped HEIF tiles.
-        "v3|\(entry.url.path)|\(entry.size)|\(entry.modified?.timeIntervalSince1970 ?? 0)|\(pixels)"
+        "v4|\(entry.url.path)|\(entry.previewVersion)|\(pixels)"
     }
     func cached(_ entry: FileEntry, pixels: Int) -> PhotoThumbnail? {
         cache.object(forKey: key(entry, pixels: pixels) as NSString)

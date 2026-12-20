@@ -32,7 +32,7 @@ final class DocumentPreviewLoader {
         return extensions.contains(ext) || UTType(filenameExtension: ext)?.conforms(to: .plainText) == true || UTType(filenameExtension: ext)?.conforms(to: .sourceCode) == true
     }
     func request(_ entry: FileEntry, completion: @escaping (PreviewTextDocument?) -> Void) -> ThumbnailPipeline.Ticket {
-        let key = "\(entry.url.path)|\(entry.size)|\(entry.modified?.timeIntervalSince1970 ?? 0)" as NSString
+        let key = "\(entry.url.path)|\(entry.previewVersion)" as NSString
         if let document = cache.object(forKey: key) { completion(document); return ThumbnailPipeline.Ticket {} }
         let operation = BlockOperation(), read = self.read
         operation.addExecutionBlock { [weak self, weak operation] in

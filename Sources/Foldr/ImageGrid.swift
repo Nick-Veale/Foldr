@@ -6,9 +6,34 @@ final class FileCollection: NSCollectionView {
     var onRename: (() -> Void)?
     var onPreview: (() -> Void)?
     var onParent: (() -> Void)?
+    // Keep the anchor in the listing, independent of recycled/offscreen tiles.
+    private var selectionAnchor: Int?
+    var rangeSelectionAnchor: Int? { selectionAnchor }
+    func restoreSelectionAnchor(_ index: Int?) { selectionAnchor = index ?? selectionIndexes.first }
+
+    func resetSelectionAnchor() { selectionAnchor = selectionIndexes.first }
+
     override func mouseDown(with event: NSEvent) {
+        let clicked = indexPathForItem(at: convert(event.locationInWindow, from: nil))
+        if event.modifierFlags.contains(.shift), !event.modifierFlags.contains(.control), let clicked,
+           isSelectable, allowsMultipleSelection {
+            let anchor = selectionAnchor ?? selectionIndexes.first ?? clicked.item
+            if (0..<numberOfItems(inSection: 0)).contains(anchor) {
+                window?.makeFirstResponder(self)
+                let range = IndexSet(integersIn: min(anchor, clicked.item)...max(anchor, clicked.item))
+                selectionIndexes = event.modifierFlags.contains(.command) ? selectionIndexes.union(range) : range
+                selectionAnchor = anchor
+                (delegate as? ImageGrid)?.selectionChanged()
+                return
+            }
+        }
+        // AppKit may finish selecting on mouse-up, after super returns. Record
+        // the clicked index now instead of reading the previous selection.
+        if !event.modifierFlags.contains(.shift) {
+            selectionAnchor = clicked?.item
+        }
         super.mouseDown(with: event)
-        if event.clickCount == 2, indexPathForItem(at: convert(event.locationInWindow, from: nil)) != nil { onOpen?() }
+        if event.clickCount == 2, clicked != nil { onOpen?() }
     }
     override func keyDown(with event: NSEvent) {
         if event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
@@ -18,10 +43,12 @@ final class FileCollection: NSCollectionView {
         if event.modifierFlags.contains(.command), event.keyCode == 125 { onOpen?(); return }
         if event.modifierFlags.contains(.command), event.keyCode == 126 { onParent?(); return }
         super.keyDown(with: event)
+        if !event.modifierFlags.contains(.shift) { resetSelectionAnchor() }
     }
     override func menu(for event: NSEvent) -> NSMenu? {
         if let path = indexPathForItem(at: convert(event.locationInWindow, from: nil)), !selectionIndexPaths.contains(path) {
             selectionIndexPaths = [path]
+            resetSelectionAnchor()
             (delegate as? ImageGrid)?.selectionChanged()
         }
         return menu
@@ -52,14 +79,19 @@ final class ImageTile: NSCollectionViewItem, Themeable {
     }
     override var isSelected: Bool { didSet { applyTheme() } }
     func configure(_ entry: FileEntry, group: PhotoGroup? = nil) {
-        _ = view; ticket?.cancel(); ticket = nil; self.entry = entry; hasThumbnail = false
+        _ = view
+        if self.entry != entry {
+            ticket?.cancel(); ticket = nil; hasThumbnail = false
+            preview.image = Retro.icon(Retro.iconKind(for: entry), size: 54)
+        }
+        self.entry = entry
         caption.stringValue = entry.name; view.toolTip = entry.url.path
         badge.stringValue = group?.badge ?? ""; badge.isHidden = group == nil
         if let group, !group.companions.isEmpty {
             view.toolTip = entry.url.path + "\nCompanions: " + group.companions.map(\.name).joined(separator: ", ") + "\nFile actions apply to " + entry.name
         }
         view.setAccessibilityLabel(entry.name + (group.map { ", " + $0.badge } ?? ""))
-        preview.image = Retro.icon(Retro.iconKind(for: entry), size: 54); applyTheme()
+        applyTheme()
     }
     func loadThumbnail() {
         guard !hasThumbnail, ticket == nil, let entry, entry.isImage else { return }
@@ -114,9 +146,47 @@ final class ImageGrid: NSScrollView, NSCollectionViewDataSource, NSCollectionVie
         syncing = true; self.entries = entries; self.photoGroups = photoGroups
         (collection.collectionViewLayout as? NSCollectionViewFlowLayout)?.itemSize = NSSize(width: 154, height: photos ? 174 : 150)
         collection.setAccessibilityLabel(photos ? "Photos grouped by filename" : "Files as image tiles")
-        collection.reloadData(); collection.selectionIndexes = selection; syncing = false
+        collection.reloadData(); collection.selectionIndexes = selection; collection.resetSelectionAnchor(); syncing = false
     }
-    func select(_ indexes: IndexSet) { syncing = true; collection.selectionIndexes = IndexSet(indexes.filter { $0 < entries.count }); syncing = false }
+    func select(_ indexes: IndexSet) {
+        let selection = IndexSet(indexes.filter { $0 < entries.count })
+        // The table mirrors grid changes back here. Do not reset the original
+        // click anchor when that echo contains the same selection.
+        guard selection != collection.selectionIndexes else { return }
+        syncing = true; collection.selectionIndexes = selection; collection.resetSelectionAnchor(); syncing = false
+    }
+    func update(_ newEntries: [FileEntry], selection: IndexSet, photoGroups newGroups: [URL: PhotoGroup]) {
+        let oldEntries = entries, oldGroups = photoGroups
+        let anchor = collection.rangeSelectionAnchor.flatMap { entries.indices.contains($0) ? entries[$0].url : nil }
+        let oldByURL = Dictionary(uniqueKeysWithValues: oldEntries.map { ($0.url, $0) })
+        let difference = newEntries.map(\.url).difference(from: oldEntries.map(\.url))
+        let removed = Set(difference.removals.compactMap { change -> IndexPath? in
+            if case .remove(let index, _, _) = change { return IndexPath(item: index, section: 0) }; return nil
+        })
+        let inserted = Set(difference.insertions.compactMap { change -> IndexPath? in
+            if case .insert(let index, _, _) = change { return IndexPath(item: index, section: 0) }; return nil
+        })
+        syncing = true
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0; context.allowsImplicitAnimation = false
+            collection.performBatchUpdates({
+                self.entries = newEntries; self.photoGroups = newGroups
+                self.collection.deleteItems(at: removed); self.collection.insertItems(at: inserted)
+            }, completionHandler: nil)
+        }
+        collection.selectionIndexes = selection
+        collection.restoreSelectionAnchor(anchor.flatMap { url in newEntries.firstIndex { $0.url == url } })
+        for path in collection.indexPathsForVisibleItems() where newEntries.indices.contains(path.item) {
+            let entry = newEntries[path.item]
+            if oldByURL[entry.url] != entry || oldGroups[entry.url]?.companions != newGroups[entry.url]?.companions {
+                if let tile = collection.item(at: path) as? ImageTile {
+                    tile.configure(entry, group: newGroups[entry.url])
+                    if !thumbnailsSuspended && !isHiddenOrHasHiddenAncestor { tile.loadThumbnail() }
+                }
+            }
+        }
+        syncing = false
+    }
     func selectionChanged() { if !syncing { onSelection?(collection.selectionIndexes) } }
     func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { entries.count }
     func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath) -> NSPasteboardWriting? { onDragWriter?(indexPath.item) }

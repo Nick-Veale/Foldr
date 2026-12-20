@@ -92,11 +92,15 @@ func runSmokeTest(_ browser: BrowserPaneController) async throws {
     try await until("key window") { browser.window?.isKeyWindow == true }
     try check(browser.window?.makeFirstResponder(browser.table) == true, "File table can receive keyboard commands")
     try check(NSApp.sendAction(#selector(browser.copy(_:)), to: nil, from: nil), "Copy responder chain")
+    browser.navigate(child)
+    try await until("paste destination") { !browser.isLoading && browser.currentDirectory.path == child.path }
     browser.paste(nil)
-    try await until("paste copied file") { !browser.isLoading && browser.entries.contains { $0.name == "sample copy.txt" } }
-    let copiedContents = try String(contentsOf: root.appendingPathComponent("sample copy.txt"), encoding: .utf8)
+    try await until("paste copied file") { !browser.isLoading && !browser.isPerformingOperation && browser.entries.contains { $0.name == "sample.txt" } }
+    let copiedContents = try String(contentsOf: child.appendingPathComponent("sample.txt"), encoding: .utf8)
     try check(copiedContents == "A small test file.", "Copied file contents")
-    try check(browser.selectedEntries.map(\.name) == ["sample copy.txt"], "New copy is selected")
+    try check(browser.selectedEntries.map(\.name) == ["sample.txt"], "New copy is selected")
+    browser.navigate(root, selecting: [file])
+    try await until("return after paste") { !browser.isLoading && browser.currentDirectory.path == root.path }
     let originalTheme = AppearanceSettings.shared.theme, originalCRT = AppearanceSettings.shared.crtIntensity
     defer { AppearanceSettings.shared.setTheme(originalTheme, persist: false); AppearanceSettings.shared.setCRT(originalCRT, persist: false) }
     let selection = browser.selectedEntries.map(\.url)
@@ -139,6 +143,7 @@ func runSmokeTest(_ browser: BrowserPaneController) async throws {
     try await runFolderNavigationSmokeTest(browser)
     try await runFeatureSmokeTest(browser)
     try await runPhotosSmokeTest(browser)
+    try await runPhotoSelectionSmokeTest(browser)
     if let index = CommandLine.arguments.firstIndex(of: "--network-path"), CommandLine.arguments.indices.contains(index+1) {
         let share = URL(fileURLWithPath: CommandLine.arguments[index+1], isDirectory: true)
         browser.navigate(share)

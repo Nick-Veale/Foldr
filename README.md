@@ -59,6 +59,8 @@ Switching tabs preserves the views without reloading their folders. **⌘1–⌘
 Foldr puts the full folder path at the top and keeps everyday file operations close by.
 
 - **Everyday essentials.** Create folders, rename, multi-select, copy/paste, move, and send files to Trash. Right-click in the file area and choose **New Folder…**, including in empty folders. Press **⇧⌘G** to name a new folder and move the selection into it, in the same directory.
+- **Visible transfer progress.** Copy/paste and drag-and-drop transfers show the current file, destination, completed count, and progress bar. Files appear in the destination as they finish, with existing thumbnails kept in place.
+- **Your choice when names clash.** Copies ask whether to **Replace**, **Skip**, or **Cancel**, with a checkbox to apply your choice to all remaining conflicts in that copy. Cancel keeps files already copied.
 - **A proper path bar.** Type a path, paste a `file://` URL, or use `~`. Back climbs one level up the folder tree; Forward retraces the folders you backed out of. Mouse side buttons work too, including navigation gestures from Logi Options+.
 - **Find what you need.** Filter the current folder, sort the list by name, kind, size, or date, and toggle hidden files. Folder listings refresh as items are added, removed, or renamed.
 - **Room for previews.** Inspect images, text and code files, formatted Markdown, PDFs, and other documents supported by macOS Quick Look. Text is selectable and scrollable; large files show a bounded excerpt to keep browsing responsive. Drag the inspector’s left divider for more room, or press Space for a separate Quick Look window. HIF/HEIF and RAF embedded previews remain supported.
@@ -170,7 +172,7 @@ The folder tree reads branches as you expand them. Shells start only when you op
 
 ## Current scope
 
-Foldr is a standalone file browser. It does not replace Finder's desktop or system file dialogs. It currently has one window with tabs and panes. Drag-and-drop moves items into folders within a pane or between panes in the current tab. Dragging to/from other apps, tab restoration across launches, file-operation undo, and operation cancellation are not implemented yet. Camera preview support depends on macOS codecs and installed preview extensions. Automatic terminal folder following currently supports zsh; other shells use manual synchronization.
+Foldr is a standalone file browser. It does not replace Finder's desktop or system file dialogs. It currently has one window with tabs and panes. Internal drags move items within or between panes and tabs; outgoing drags send files to other apps. Incoming drags from other apps, tab restoration across launches, file-operation undo, and cancellation during an individual file transfer are not implemented yet. A copy can be cancelled when a name-conflict dialog appears. Camera preview support depends on macOS codecs and installed preview extensions. Automatic terminal folder following currently supports zsh; other shells use manual synchronization.
 
 ## Development
 

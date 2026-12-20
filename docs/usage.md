@@ -42,6 +42,8 @@ Use **⌘1–⌘9** to select tabs by their current position from left to right,
 
 ## Moving files with drag and drop
 
+Copy/paste, **Move Copied Items Here**, and internal drag-and-drop show a progress panel with an activity indicator, current filename, destination, and completed count. Progress counts the selected files/folders, rather than bytes; the activity indicator keeps running while a single large item finishes. Completed files appear in open destination views during the transfer, and moved files disappear from source views. You can continue browsing while the transfer runs. Fast arrivals are grouped into small updates so the interface stays responsive.
+
 Select files or folders and drag them onto a folder row or tile to move them inside it. This works within a single pane and between panes or tabs; **⌃L** opens another pane. **⌘-click** adds individual items to the selection; **⇧-click** selects a range. The destination folder highlights, and a banner names the folder that will receive the items.
 
 To move between open tabs, keep the mouse button held and press **⌘1–⌘9**, or cycle with **⇧⌘[ / ⇧⌘]**. The original files stay attached while you switch. Drop onto a folder or into empty space in the destination tab. Mouse Back/Forward and folder hover navigation continue working there. Switching tabs cancels pending folder-opening hovers in the old tab; files move only when dropped.
@@ -71,6 +73,8 @@ macOS may request Local Network permission for discovery. If discovery is unavai
 <a id="browsing-photos-and-terminal"></a>
 
 ## Browsing and photos
+
+In Photos and Tiles, click an item, scroll to another, then **Shift-click** to select every item between them in display order, including both endpoints. The first click stays the anchor while you adjust the range with further Shift-clicks. **⌘-click** toggles individual items; **⌘⇧-click** adds a range to the existing selection. Photos selects only displayed HIF/JPG representatives, leaving hidden RAW companions out.
 
 Click **Tiles** above the file list, or press **⌥⌘2**, for an image grid. **⌥⌘1** returns to the list. All three views support multi-selection, the same file actions, and Space for Quick Look. The selected view is remembered. Only visible tiles request thumbnails; requests are canceled as tiles leave view. Leaving a folder also cancels its queued previews. Tiles use two background workers, with a separate worker for the inspector. Both share a 64 MiB memory cache and a 256 MiB local disk cache, so revisiting a server folder can reuse previews without reading the original photos again. First visits still depend on the server and network speed. Changed files get fresh previews automatically. The disposable disk cache lives in `~/Library/Caches/app.foldr.mac/Thumbnails-v2`; you can remove that folder while Foldr is closed to clear it.
 
@@ -139,4 +143,8 @@ A manual `cd` stays in effect until you navigate in the browser again; **Sync fo
 
 ## File operations
 
-Copies receive `copy`, `copy 2`, etc. suffixes when necessary. Moves and renames refuse to overwrite existing files. Trash requires confirmation. Errors, including permission failures and partial batch failures, are shown in the window. File operations do not yet have undo or cancellation.
+When a copied item already exists at the destination, Foldr asks you to **Replace**, **Skip**, or **Cancel**. Check **Apply to all remaining conflicts in this copy** to use Replace or Skip for the rest of that batch; the next copy asks again. Skip leaves the existing item untouched and continues. Cancel stops the remaining copies and keeps anything already copied. Escape chooses Cancel; Return chooses Skip.
+
+Replace copies the incoming item to a temporary location before replacing the existing one. Replacing a folder replaces its entire contents; it does not merge folders. Pasting an item into its own folder also prompts, but Replace leaves that same item unchanged. If a replacement cannot finish, Foldr attempts to restore the previous item and reports its recovery location if restoration is blocked. Image and text previews refresh after replacement, even when file size and modification date match.
+
+Moves and renames refuse to overwrite existing files. Trash requires confirmation. Errors, including permission failures and partial batch failures, are shown in the window. File operations do not yet have undo or cancellation during an individual transfer; Cancel is available at copy-conflict prompts.

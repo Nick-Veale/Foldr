@@ -3,7 +3,7 @@ import CryptoKit
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Disposable, private, local cache. Source size/mtime are already in the key;
+/// Disposable, private, local cache. Source identity/metadata are in the key;
 /// cache hits never reopen the original image on the server.
 final class ThumbnailDiskCache {
     private struct Record: Codable {

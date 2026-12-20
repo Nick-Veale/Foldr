@@ -27,7 +27,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let placesSmokeOnly = CommandLine.arguments.contains("--places-smoke-test")
         let documentsSmokeOnly = CommandLine.arguments.contains("--document-preview-smoke-test")
         let folderPreviewOnly = CommandLine.arguments.contains("--folder-preview-smoke-test")
-        let smokeTest = CommandLine.arguments.contains("--smoke-test") || workspaceSmokeOnly || terminalFollowOnly || dragDropOnly || previewPerformanceOnly || thumbnailSmokeOnly || fileBrowserSmokeOnly || placesSmokeOnly || documentsSmokeOnly || folderPreviewOnly
+        let photoSelectionOnly = CommandLine.arguments.contains("--photo-selection-smoke-test")
+        let transferProgressOnly = CommandLine.arguments.contains("--transfer-progress-smoke-test")
+        let copyConflictsOnly = CommandLine.arguments.contains("--copy-conflicts-smoke-test")
+        let smokeTest = CommandLine.arguments.contains("--smoke-test") || workspaceSmokeOnly || terminalFollowOnly || dragDropOnly || previewPerformanceOnly || thumbnailSmokeOnly || fileBrowserSmokeOnly || placesSmokeOnly || documentsSmokeOnly || folderPreviewOnly || photoSelectionOnly || transferProgressOnly || copyConflictsOnly
         let documentationRoot = argument("--demo-root").map { URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL }
         if documentationRoot != nil && (screenshotPath == nil || argument("--path") == nil) {
             fputs("--demo-root requires --screenshot and an explicit --path inside the demo folder.\n", stderr); exit(1)
@@ -70,6 +73,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if smokeTest {
             Task {
                 do {
+                    if copyConflictsOnly {
+                        try await runCopyConflictSmokeTest(workspace)
+                        workspace.shutdown(); NSApp.terminate(nil); return
+                    }
+                    if transferProgressOnly {
+                        try await runTransferProgressSmokeTest(workspace)
+                        workspace.shutdown(); NSApp.terminate(nil); return
+                    }
+                    if photoSelectionOnly {
+                        try await runPhotoSelectionSmokeTest(controller)
+                        workspace.shutdown(); NSApp.terminate(nil); return
+                    }
                     if folderPreviewOnly {
                         try await runFolderPreviewSmokeTest(controller)
                         try await runDocumentPreviewSmokeTest(controller)
@@ -108,6 +123,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         if !workspaceSmokeOnly {
                             try await runPlacesSmokeTest(workspace)
                             try await runSmokeTest(controller)
+                            try await runTransferProgressSmokeTest(workspace)
+                            try await runCopyConflictSmokeTest(workspace)
                         }
                         try await runWorkspaceSmokeTest(workspace)
                         try await runDragDropSmokeTest(workspace)
@@ -265,7 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let browser { DefaultFileBrowser.show(in: browser) }
     }
     @objc private func showAbout() {
-        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.19", .version: "31", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
+        NSApp.orderFrontStandardAboutPanel(options: [ .applicationName: "Foldr", .applicationVersion: "0.5.22", .version: "34", .credits: NSAttributedString(string: "A familiar place for your files.\nBuilt for the Mac. Inspired by the Macintosh.", attributes: [.font: Retro.font()]) ])
     }
 }
 

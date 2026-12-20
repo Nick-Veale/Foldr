@@ -17,6 +17,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
     private(set) var terminalSplit: TerminalSplitView!
     private let closePaneButton = RetroButton("×", target: nil, action: #selector(closePane))
     let grid = ImageGrid(frame: .zero)
+    let transferProgress = TransferProgressView()
     let terminalPane = TerminalPane()
     let fileDropSurface = PaneDropSurface(role: .paper)
     private var dragRecords: [String: (entry: FileEntry, directory: URL)] = [:]
@@ -54,6 +55,8 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
     private var sortGeneration = 0
     private(set) var isLoading = false
     private var operationInProgress = false
+    private var updatingListing = false
+    private var deferredTransferRefresh: Set<String> = []
     private var showHidden = false
     private var sort: FileSort = .name
     private var ascending = true
@@ -178,6 +181,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         center.addSubview(emptyLabel); emptyLabel.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([emptyLabel.centerXAnchor.constraint(equalTo: center.centerXAnchor), emptyLabel.centerYAnchor.constraint(equalTo: scroll.centerYAnchor), emptyLabel.widthAnchor.constraint(lessThanOrEqualTo: center.widthAnchor, constant: -40)])
         emptyLabel.isHidden = true
+        vertical.addArrangedSubview(transferProgress)
         let bottomLine = Surface(role: .ink); vertical.addArrangedSubview(bottomLine); bottomLine.heightAnchor.constraint(equalToConstant: 1).isActive = true
         status.lineBreakMode = .byTruncatingTail; status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let footer = Surface(); let footerStack = NSStackView(views: [status, NSView(), storage]); footerStack.spacing = 10
@@ -279,10 +283,16 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
                 let fetched = try await reader.list(destination, showHidden: hidden)
                 guard request == generation else { return }
                 var result: BrowserListing
+                var prepared = fetched
                 while true {
+                    let changes = workspace?.transferChanges(in: destination) ?? []
                     let revision = sortGeneration, sort = self.sort, ascending = self.ascending, mode = viewMode
                     let query = refresh ? search.stringValue : ""
-                    result = await Task.detached(priority: .userInitiated) { BrowserListing.make(fetched, mode: mode, sort: sort, ascending: ascending, filter: query) }.value
+                    let snapshot = await Task.detached(priority: .userInitiated) {
+                        let source = changes.isEmpty ? fetched : FileTransferChange.applying(changes, to: fetched, in: destination, showHidden: hidden)
+                        return (source, BrowserListing.make(source, mode: mode, sort: sort, ascending: ascending, filter: query))
+                    }.value
+                    prepared = snapshot.0; result = snapshot.1
                     guard request == generation else { return }
                     if revision == sortGeneration { break }
                 }
@@ -290,13 +300,13 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
                 // photos are being read. An unchanged listing must not tear down
                 // the grid, cancel its previews, or rearm its own watcher. Still
                 // honor filtering/view changes made while the read was in flight.
-                if refresh && destination == currentDirectory && fetched == allEntries && result.entries == entries && selecting.isEmpty {
+                if refresh && destination == currentDirectory && prepared == allEntries && result.entries == entries && selecting.isEmpty {
                     isLoading = false; pendingNavigation = nil
                     grid.suspendThumbnails(false)
                     if isActive { inspector.suspendLoading(false) }
-                    updateStatus(); updateButtons(); onListingReady?(); return
+                    updateStatus(); updateButtons(); onListingReady?(); finishDeferredTransferRefresh(); return
                 }
-                currentDirectory = destination; terminalPane.setBrowserDirectory(destination); allEntries = fetched
+                currentDirectory = destination; terminalPane.setBrowserDirectory(destination); allEntries = prepared
                 listing = result; entries = result.entries
                 navigation = proposed; pendingNavigation = nil
                 if !refresh { search.stringValue = "" }
@@ -309,7 +319,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
                 grid.suspendThumbnails(false)
                 if isActive { inspector.suspendLoading(false) }
                 watcher.watch(destination) { [weak self] in
-                    guard let self, !self.operationInProgress, !self.isLoading else { return }
+                    guard let self, !self.operationInProgress, !self.isLoading, self.workspace?.isTransferring(in: self.currentDirectory) != true else { return }
                     self.sidebar.invalidate(self.currentDirectory)
                     self.navigate(self.currentDirectory, refresh: true)
                 }
@@ -323,6 +333,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
                     self.storage.stringValue = free.map { "\(ByteCountFormatter.string(fromByteCount: $0, countStyle: .file)) available" } ?? ""
                 }
                 onListingReady?()
+                finishDeferredTransferRefresh()
             } catch {
                 guard request == generation else { return }
                 isLoading = false; pendingNavigation = nil
@@ -341,6 +352,9 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         table.selectRowIndexes(IndexSet(entries.indices.filter { set.contains(entries[$0].url.standardizedFileURL) }), byExtendingSelection: false)
         grid.reload(entries, selection: table.selectedRowIndexes, photoGroups: listing.photoGroups, photos: viewMode == .photos)
         if let first = table.selectedRowIndexes.first { table.scrollRowToVisible(first) }
+        updateListingSummary()
+    }
+    private func updateListingSummary() {
         emptyLabel.stringValue = search.stringValue.isEmpty ? (viewMode == .photos ? "No HIF or JPG photos here. Switch to List or Tiles to see all files." : "This folder is empty.") : "No matching files."
         folderSubtitle.stringValue = viewMode == .photos ? "One preview per filename" : "\(allEntries.filter(\.isBrowsable).count) folders · \(allEntries.filter { !$0.isBrowsable }.count) files"
         emptyLabel.isHidden = !entries.isEmpty
@@ -374,15 +388,54 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         buttons["new"]?.isEnabled = ready
         removeRawsButton?.isEnabled = ready
     }
-    private func applyFilter(selecting selection: [URL]? = nil) {
+    private func applyFilter(selecting selection: [URL]? = nil, incremental: Bool = false) {
         sortGeneration += 1; let version = sortGeneration
         guard !isLoading else { return }
         let source = allEntries, query = search.stringValue, sort = self.sort, ascending = self.ascending, mode = viewMode, selected = selection ?? selectedEntries.map(\.url)
         Task {
             let result = await Task.detached(priority: .userInitiated) { BrowserListing.make(source, mode: mode, sort: sort, ascending: ascending, filter: query) }.value
             guard version == sortGeneration, !isLoading else { return }
-            listing = result; entries = result.entries; reloadTable(selecting: selected)
+            if incremental { installTransferListing(result) }
+            else { listing = result; entries = result.entries; reloadTable(selecting: selected) }
         }
+    }
+    func applyTransferChanges(_ changes: [FileTransferChange]) {
+        // A pending navigation takes its overlay from the active sessions. Any
+        // update invalidates an in-flight sort of that navigation's snapshot.
+        if isLoading { sortGeneration += 1; return }
+        let relevant = changes.filter { $0.url.deletingLastPathComponent().path == currentDirectory.path }
+        guard !relevant.isEmpty else { return }
+        allEntries = FileTransferChange.applying(relevant, to: allEntries, in: currentDirectory, showHidden: showHidden)
+        applyFilter(incremental: true)
+    }
+    private func installTransferListing(_ result: BrowserListing) {
+        let old = entries, selected = Set(selectedEntries.map { result.representativeByURL[$0.url] ?? $0.url })
+        let difference = result.entries.map(\.url).difference(from: old.map(\.url))
+        let removed = IndexSet(difference.removals.compactMap { if case .remove(let index, _, _) = $0 { return index }; return nil })
+        let inserted = IndexSet(difference.insertions.compactMap { if case .insert(let index, _, _) = $0 { return index }; return nil })
+        updatingListing = true
+        table.beginUpdates()
+        listing = result; entries = result.entries
+        table.removeRows(at: removed, withAnimation: [])
+        table.insertRows(at: inserted, withAnimation: [])
+        table.endUpdates()
+        let selection = IndexSet(entries.indices.filter { selected.contains(entries[$0].url) })
+        table.selectRowIndexes(selection, byExtendingSelection: false)
+        grid.update(entries, selection: selection, photoGroups: listing.photoGroups)
+        let oldByURL = Dictionary(uniqueKeysWithValues: old.map { ($0.url, $0) })
+        let changed = IndexSet(entries.indices.filter { index in oldByURL[entries[index].url].map { $0 != entries[index] } ?? false })
+        table.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(integersIn: 0..<table.numberOfColumns))
+        updatingListing = false
+        updateListingSummary()
+    }
+    func reconcileTransfer(in directories: Set<String>) {
+        if isLoading { deferredTransferRefresh.formUnion(directories); sortGeneration += 1 }
+        else if directories.contains(currentDirectory.path) { navigate(currentDirectory, refresh: true) }
+    }
+    private func finishDeferredTransferRefresh() {
+        let refresh = deferredTransferRefresh.contains(currentDirectory.path)
+        deferredTransferRefresh.removeAll()
+        if refresh { navigate(currentDirectory, refresh: true) }
     }
     func controlTextDidChange(_ obj: Notification) {
         guard obj.object as AnyObject? === search else { return }
@@ -413,6 +466,7 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         return cell
     }
     func tableViewSelectionDidChange(_ notification: Notification) {
+        guard !updatingListing else { return }
         grid.select(table.selectedRowIndexes)
         showSelectionInInspector(); updateStatus(); updateButtons()
         if isActive, QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared()?.isVisible == true { quickLookURLs = selectedEntries.map(\.url); QLPreviewPanel.shared()?.reloadData() }
@@ -522,16 +576,27 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         guard let urls = NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty else { NSSound.beep(); return }
         let directory = currentDirectory
         let pasteboardChange = NSPasteboard.general.changeCount
-        runOperation(label: move ? "Moving items…" : "Copying items…") {
-            var results: [URL] = []; var errors: [String] = []
-            for url in Set(urls) {
-                do { results.append(try FileSystem.transfer(url, into: directory, move: move)) }
-                catch { errors.append("\(url.lastPathComponent): \(error.localizedDescription)") }
-            }
-            return (results, errors)
-        } completion: { succeeded in
+        transferFiles(urls, into: directory, move: move, completion: { succeeded in
             if move && succeeded && NSPasteboard.general.changeCount == pasteboardChange { NSPasteboard.general.clearContents() }
+        })
+    }
+    func transferFiles(_ urls: [URL], into directory: URL, move: Bool,
+                       work: (@Sendable (FileTransferReporter) throws -> ([URL], [String]))? = nil,
+                       completion: ((Bool) -> Void)? = nil) {
+        guard !isLoading, !operationInProgress, !urls.isEmpty, let workspace else { return }
+        let session = FileTransferSession(sources: urls, destination: directory, moving: move, panes: [self], workspace: workspace)
+        let reporter = session.reporter
+        let conflictResolver = CopyConflictResolver { [weak workspace] conflict, reply in
+            guard let workspace else { reply.resolve(CopyConflictDecision(.cancel)); return }
+            workspace.copyConflicts.enqueue(conflict, reply: reply)
         }
+        runOperation(label: move ? "Moving items…" : "Copying items…", transfer: session, work: {
+            if let work { return try work(reporter) }
+            let result = FileSystem.transferSelection(urls, into: directory, move: move,
+                                                      resolveConflict: move ? nil : conflictResolver.resolve,
+                                                      progress: reporter.report)
+            return (result.urls, result.errors)
+        }, completion: completion)
     }
     @objc func newFolder() {
         guard !operationInProgress, !isLoading else { return }
@@ -642,15 +707,17 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         guard canReceiveFileDrag(drag, into: destination) else { return false }
         let source = drag.source, origin = currentDirectory, urls = drag.entries.map(\.url)
         if source !== self { source.operationInProgress = true; source.status.stringValue = "Moving items…"; source.updateButtons() }
-        runOperation(label: "Moving items…", work: {
-            let moved = try FileSystem.moveSelection(urls, into: destination)
+        let session = FileTransferSession(sources: urls, destination: destination, moving: true, panes: source === self ? [self] : [source, self], workspace: workspace!)
+        let reporter = session.reporter
+        runOperation(label: "Moving items…", transfer: session, work: {
+            let moved = try FileSystem.moveSelection(urls, into: destination, progress: reporter.report)
             return (destination == origin ? moved : [destination], [])
         }) { [weak self] success in
             source.sidebar.invalidate(drag.directory)
             source.sidebar.invalidate(destination)
             if source !== self {
                 source.operationInProgress = false
-                if source.currentDirectory == drag.directory && !source.isLoading { source.navigate(drag.directory, refresh: true) }
+                source.reconcileTransfer(in: session.directories)
                 source.updateButtons(); source.updateStatus()
             }
             // A failed rollback can leave items here; always reconcile the listing.
@@ -659,18 +726,24 @@ final class BrowserPaneController: NSViewController, NSTableViewDataSource, NSTa
         return true
     }
 
-    private func runOperation(label: String, work: @escaping @Sendable () throws -> ([URL], [String]), completion: ((Bool) -> Void)? = nil) {
+    private func runOperation(label: String, transfer: FileTransferSession? = nil, work: @escaping @Sendable () throws -> ([URL], [String]), completion: ((Bool) -> Void)? = nil) {
         guard !operationInProgress else { return }
         operationInProgress = true; status.stringValue = label; updateButtons()
         let origin = currentDirectory
         Task {
             do {
-                let (urls, errors) = try await Task.detached(priority: .userInitiated, operation: work).value
+                let (urls, errors) = try await FileOperationWorker.run(work)
+                transfer?.finish()
                 operationInProgress = false; sidebar.invalidate(origin)
                 if currentDirectory == origin && !isLoading { navigate(origin, refresh: true, selecting: urls) }
-                updateButtons(); completion?(errors.isEmpty)
+                else if let transfer { reconcileTransfer(in: transfer.directories) }
+                updateButtons(); completion?(errors.isEmpty && transfer?.wasCancelled != true)
                 if !errors.isEmpty { showMessage("Some items couldn't be changed", errors.joined(separator: "\n")) }
-            } catch { operationInProgress = false; updateButtons(); updateStatus(); showError(error); completion?(false) }
+            } catch {
+                transfer?.finish(); operationInProgress = false
+                if let transfer { reconcileTransfer(in: transfer.directories) }
+                updateButtons(); updateStatus(); showError(error); completion?(false)
+            }
         }
     }
     private func prompt(title: String, message: String, value: String, button: String, completion: @escaping (String) -> Void) {
